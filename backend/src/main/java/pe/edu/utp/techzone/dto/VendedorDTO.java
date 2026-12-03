@@ -21,4 +21,6 @@ public class VendedorDTO {
     private String telefono;
     private String usuario;
     private String rol;
+    /** Cuenta habilitada: tiene credencial válida registrada. */
+    private Boolean activo;
 }

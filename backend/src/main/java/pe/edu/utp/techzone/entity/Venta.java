@@ -42,6 +42,15 @@ public class Venta {
     @Column(name = "numero_documento", nullable = false, length = 36)
     private String numeroDocumento;
 
+    // Serie y correlativo SUNAT (B001 / F001 + numeracion). La BD tiene la
+    // restriccion unica uk_venta_serie_correlativo, por lo que ambos campos
+    // deben asignarse siempre antes de guardar la venta.
+    @Column(name = "serie", nullable = false, length = 4)
+    private String serie;
+
+    @Column(name = "correlativo", nullable = false)
+    private Integer correlativo;
+
     // Documento de identidad del comprador (DNI/RUC), distinto del número de comprobante
     @Column(name = "numero_documento_cliente", length = 15)
     private String numeroDocumentoCliente;
