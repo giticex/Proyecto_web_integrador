@@ -17,8 +17,7 @@ public class AccesoJsfFilter extends OncePerRequestFilter {
     private static final Set<String> CLIENTE = Set.of("catalogo.xhtml", "carrito.xhtml");
     private static final Set<String> VENDEDOR = Set.of(
             "catalogo.xhtml", "puntoVenta.xhtml", "misVentas.xhtml", "miPanel.xhtml");
-    private static final Set<String> ADMIN = Set.of("catalogo.xhtml", "carrito.xhtml",
-            "clientes.xhtml", "dashboard.xhtml", "puntoVenta.xhtml", "misVentas.xhtml", "miPanel.xhtml");
+    private static final Set<String> ADMIN = Set.of("catalogo.xhtml", "clientes.xhtml", "dashboard.xhtml");
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,

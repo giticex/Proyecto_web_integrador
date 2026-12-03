@@ -1,3 +1,10 @@
+import AdminOverview from './pages/Admin/AdminOverview';
+import AdminInventory from './pages/Admin/AdminInventory';
+import AdminClientes from './pages/Admin/AdminClientes';
+import AdminVentas, { VentaDetalle } from './pages/Admin/AdminVentas';
+import AdminAudits from './pages/Admin/AdminAudits';
+import AdminUsers from './pages/Admin/AdminUsers';
+import './pages/Admin/admin.css';
 import { useEffect, useState } from 'react';
 import { Menu as MenuIcon, X } from 'lucide-react';
 import Navbar from './components/Navbar';
@@ -5,19 +12,12 @@ import Login from './pages/Login';
 import Productos from './pages/Productos';
 import Carrito from './pages/Carrito';
 import Historial from './pages/Historial';
-import Dashboard from './pages/Dashboard';
 import Comprobante from './pages/Comprobante';
-import Reportes from './pages/Reportes';
-import Inventario from './pages/Inventario';
-import Clientes from './pages/Clientes';
 import PuntoVenta from './pages/Vendedor/PuntoVenta';
 import AperturaCaja from './pages/Vendedor/AperturaCaja';
 import CierreCaja from './pages/Vendedor/CierreCaja';
 import Devoluciones from './pages/Vendedor/Devoluciones';
 import ConsultarComprobantes from './pages/Vendedor/ConsultarComprobantes';
-import Usuarios from './pages/Admin/Usuarios';
-import AuditoriaCajas from './pages/Admin/AuditoriaCajas';
-import AuditoriaDevoluciones from './pages/Admin/AuditoriaDevoluciones';
 import { useApp } from './context/AppContext';
 import { obtenerCaja } from './utils/caja';
 
@@ -28,6 +28,8 @@ export default function App() {
   const [menuAbierto, setMenuAbierto] = useState(false);
 
   useEffect(() => {
+    setVentaGenerada(null);
+    setMenuAbierto(false);
     if (!sesion) {
       setVista('login');
       return;
@@ -40,30 +42,44 @@ export default function App() {
       setVista('login');
       return;
     }
+    const allowed = esAdmin ? ['dashboard','historial','reportes','inventario','clientes','devoluciones','comprobantes','usuarios','auditoriacajas','comprobante'] : esVendedor ? ['puntoventa','apertura','cierre','devoluciones','comprobantes','comprobante'] : ['productos','carrito','historial','comprobante'];
+    if (!allowed.includes(nuevaVista)) return;
     setVista(nuevaVista);
     setMenuAbierto(false);
   }
 
   function renderVista() {
     if (!sesion || vista === 'login') return <Login />;
-    if (vista === 'productos') return <Productos />;
-    if (vista === 'carrito') return <Carrito setVista={cambiarVista} setVentaGenerada={setVentaGenerada} />;
-    if (vista === 'historial') return <Historial setVista={cambiarVista} setVentaGenerada={setVentaGenerada} />;
-    if (vista === 'dashboard') return <Dashboard setVista={cambiarVista} setVentaGenerada={setVentaGenerada} />;
-    if (vista === 'reportes') return <Reportes setVista={cambiarVista} setVentaGenerada={setVentaGenerada} />;
-    if (vista === 'inventario') return <Inventario />;
-    if (vista === 'clientes') return <Clientes setVista={cambiarVista} />;
-    if (vista === 'puntoventa') return <PuntoVenta setVista={cambiarVista} setVentaGenerada={setVentaGenerada} />;
-    if (vista === 'apertura') return <AperturaCaja setVista={cambiarVista} />;
-    if (vista === 'cierre') return <CierreCaja setVista={cambiarVista} />;
-    if (vista === 'devoluciones') return esAdmin ? <AuditoriaDevoluciones /> : <Devoluciones setVista={cambiarVista} />;
-    if (vista === 'comprobantes') return <ConsultarComprobantes setVista={cambiarVista} setVentaGenerada={setVentaGenerada} />;
-    if (vista === 'usuarios') return <Usuarios />;
-    if (vista === 'auditoriacajas') return <AuditoriaCajas />;
-    if (vista === 'comprobante') return <Comprobante venta={ventaGenerada} setVista={cambiarVista} />;
-    if (esAdmin) return <Dashboard setVista={cambiarVista} setVentaGenerada={setVentaGenerada} />;
-    if (esVendedor) return <PuntoVenta setVista={cambiarVista} setVentaGenerada={setVentaGenerada} />;
-    return <Productos />;
+    if (esAdmin) {
+      switch(vista) {
+        case 'historial': return <AdminVentas key="ventas" mode="ventas" />;
+        case 'comprobantes': return <AdminVentas key="comprobantes" mode="comprobantes" />;
+        case 'reportes': return <AdminVentas key="reportes" mode="reportes" />;
+        case 'inventario': return <AdminInventory />;
+        case 'clientes': return <AdminClientes />;
+        case 'auditoriacajas': return <AdminAudits key="cajas" mode="cajas" />;
+        case 'devoluciones': return <AdminAudits key="devoluciones" mode="devoluciones" />;
+        case 'usuarios': return <AdminUsers />;
+        case 'comprobante': return ventaGenerada ? <VentaDetalle venta={ventaGenerada} onBack={()=>cambiarVista('comprobantes')}/> : <AdminVentas key="comprobantes" mode="comprobantes"/>;
+        default: return <AdminOverview setVista={cambiarVista}/>;
+      }
+    }
+    if (esVendedor) {
+      switch(vista) {
+        case 'apertura': return <AperturaCaja setVista={cambiarVista}/>;
+        case 'cierre': return <CierreCaja setVista={cambiarVista}/>;
+        case 'devoluciones': return <Devoluciones setVista={cambiarVista}/>;
+        case 'comprobantes': return <ConsultarComprobantes setVista={cambiarVista} setVentaGenerada={setVentaGenerada}/>;
+        case 'comprobante': return <Comprobante venta={ventaGenerada} setVista={cambiarVista}/>;
+        default: return <PuntoVenta setVista={cambiarVista} setVentaGenerada={setVentaGenerada}/>;
+      }
+    }
+    switch(vista) {
+      case 'carrito': return <Carrito setVista={cambiarVista} setVentaGenerada={setVentaGenerada}/>;
+      case 'historial': return <Historial setVista={cambiarVista} setVentaGenerada={setVentaGenerada}/>;
+      case 'comprobante': return <Comprobante venta={ventaGenerada} setVista={cambiarVista}/>;
+      default: return <Productos/>;
+    }
   }
 
   if (!sesion) {

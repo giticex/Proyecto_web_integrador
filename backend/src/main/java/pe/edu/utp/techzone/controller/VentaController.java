@@ -1,6 +1,10 @@
 package pe.edu.utp.techzone.controller;
 
 import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -21,7 +25,18 @@ public class VentaController {
     private final VentaService ventaService;
 
     @PostMapping
-    public VentaDTO registrar(@Valid @RequestBody RegistrarVentaRequest request) {
+    public VentaDTO registrar(@Valid @RequestBody RegistrarVentaRequest request, HttpServletRequest http) {
+        HttpSession session = http.getSession(false);
+        String rol = session == null ? null : (String) session.getAttribute("rol");
+        if ("ADMIN".equals(rol)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "El administrador no registra ventas desde el POS");
+        }
+        if ("VENDEDOR".equals(rol)) {
+            return ventaService.registrar(request, (String) session.getAttribute("usuario"));
+        }
+        if (!"CLIENTE".equals(rol) || !request.getIdCliente().equals(session.getAttribute("usuario"))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Se requiere una sesión válida para registrar la venta");
+        }
         return ventaService.registrar(request);
     }
 

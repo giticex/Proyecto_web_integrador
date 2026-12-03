@@ -12,7 +12,10 @@ async function request(endpoint, options = {}) {
 
   const response = await fetch(`${API_URL}${endpoint}`, config);
   const text = await response.text();
-  const data = text ? JSON.parse(text) : null;
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch {
+    if (response.ok) throw new Error("El servidor devolvió una respuesta inesperada.");
+  }
 
   if (!response.ok) {
     const mensaje = data?.mensaje || data?.message || 'Ocurrió un error en la petición';
@@ -23,7 +26,8 @@ async function request(endpoint, options = {}) {
 }
 
 export const authService = {
-  login: (credenciales) => request('/auth/login', { method: 'POST', body: JSON.stringify(credenciales) })
+  login: (credenciales) => request('/auth/login', { method: 'POST', body: JSON.stringify(credenciales) }),
+  logout: () => request('/auth/logout', { method: 'POST' })
 };
 
 export const productoService = {

@@ -29,7 +29,7 @@ function agregarAlHistorial(clave, registro) {
     lista = [];
   }
   lista.unshift(registro);
-  localStorage.setItem(clave, JSON.stringify(lista.slice(0, 50)));
+  localStorage.setItem(clave, JSON.stringify(lista));
 }
 
 export function registrarCierre(cierre) {

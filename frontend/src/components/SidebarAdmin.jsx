@@ -1,4 +1,4 @@
-import { BarChart3, Boxes, FileText, KeyRound, Landmark, ReceiptText, RotateCcw, ShoppingCart, Users } from 'lucide-react';
+import { BarChart3, Boxes, FileText, KeyRound, Landmark, ReceiptText, RotateCcw, History, Users } from 'lucide-react';
 import SidebarMenu from './SidebarMenu';
 
 export const CATEGORIAS_ADMIN = [
@@ -6,7 +6,7 @@ export const CATEGORIAS_ADMIN = [
     titulo: 'General',
     items: [
       { id: 'dashboard', texto: 'Dashboard & Métricas', icono: BarChart3 },
-      { id: 'puntoventa', texto: 'Punto de Venta (POS)', icono: ShoppingCart }
+      { id: 'historial', texto: 'Historial de Ventas', icono: History }
     ]
   },
   {
@@ -19,10 +19,10 @@ export const CATEGORIAS_ADMIN = [
   {
     titulo: 'Fiscal & Control',
     items: [
-      { id: 'comprobante', texto: 'Facturas y Boletas', icono: ReceiptText },
+      { id: 'comprobantes', texto: 'Facturas y Boletas', icono: ReceiptText },
       { id: 'auditoriacajas', texto: 'Auditoría de Cajas', icono: Landmark },
-      { id: 'devoluciones', texto: 'Gestión de Devoluciones', icono: RotateCcw },
-      { id: 'reportes', texto: 'Reportes SUNAT', icono: FileText }
+      { id: 'devoluciones', texto: 'Auditoría de Devoluciones', icono: RotateCcw },
+      { id: 'reportes', texto: 'Reportes Tributarios', icono: FileText }
     ]
   },
   {

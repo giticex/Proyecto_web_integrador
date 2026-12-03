@@ -27,7 +27,10 @@ public class VendedorApiAuthFilter implements Filter {
         HttpServletResponse res = (HttpServletResponse) response;
 
         String contextPath = req.getContextPath();
-        if (!req.getRequestURI().startsWith(contextPath + "/api/vendedores")) {
+        String ruta = req.getRequestURI().substring(contextPath.length());
+        boolean escrituraProducto = (ruta.equals("/api/productos") || ruta.startsWith("/api/productos/"))
+                && ("POST".equals(req.getMethod()) || "PUT".equals(req.getMethod()) || "DELETE".equals(req.getMethod()));
+        if (!(ruta.equals("/api/vendedores") || ruta.startsWith("/api/vendedores/") || escrituraProducto || ruta.equals("/api/dashboard"))) {
             chain.doFilter(request, response);
             return;
         }

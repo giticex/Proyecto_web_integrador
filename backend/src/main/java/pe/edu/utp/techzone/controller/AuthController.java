@@ -20,8 +20,14 @@ public class AuthController {
     @PostMapping("/login")
     public AuthResponseDTO login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
         AuthResponseDTO respuesta = authService.login(request);
+        if (http.getSession(false) != null) http.getSession(false).invalidate();
         http.getSession(true).setAttribute("rol", respuesta.getRol());
         http.getSession(true).setAttribute("usuario", respuesta.getUsuario());
         return respuesta;
+    }
+
+    @PostMapping("/logout")
+    public void logout(HttpServletRequest http) {
+        if (http.getSession(false) != null) http.getSession(false).invalidate();
     }
 }
