@@ -23,10 +23,76 @@ public class VendedorService {
 
     @Transactional(readOnly = true)
     public List<VendedorDTO> listar() {
-        return usuarioRepository.findAllByRol(RolUsuario.VENDEDOR)
+        // Consulta nativa tolerante a datos legados: incluye rol NULL,
+        // 'VENDEDOR', 'vendedor' y 'ROLE_VENDEDOR'. Si por algun motivo la
+        // consulta nativa no esta disponible, se cae al filtro en memoria.
+        try {
+            List<Object[]> filas = usuarioRepository.listarVendedoresRaw();
+            if (filas != null && !filas.isEmpty()) {
+                return filas.stream().map(this::desdeFila).toList();
+            }
+        } catch (RuntimeException ignored) {
+            // Fallback abajo (entidades JPA).
+        }
+
+        return usuarioRepository.findAllByOrderByIdUsuarioAsc()
                 .stream()
+                .filter(this::esVendedor)
                 .map(this::toDTO)
+                .sorted((a, b) -> String.valueOf(a.getUsuario())
+                        .compareToIgnoreCase(String.valueOf(b.getUsuario())))
                 .toList();
+    }
+
+    /** Mapea una fila cruda [id_usuario, usuario, rol, id_persona, ...]. */
+    private VendedorDTO desdeFila(Object[] fila) {
+        return VendedorDTO.builder()
+                .idUsuario(aEntero(fila[0]))
+                .usuario(aTexto(fila[1]))
+                .rol(normalizarRol(aTexto(fila[2])))
+                .idPersona(aTexto(fila[3]))
+                .nombre(aTexto(fila[4]))
+                .apellido(aTexto(fila[5]))
+                .fechaNacimiento(aFecha(fila[6]))
+                .correo(aTexto(fila[7]))
+                .telefono(aTexto(fila[8]))
+                .activo(aEntero(fila[9]) == null || aEntero(fila[9]) > 0)
+                .build();
+    }
+
+    private String normalizarRol(String rol) {
+        if (rol == null || rol.isBlank()) {
+            return RolUsuario.VENDEDOR.name();
+        }
+        String limpio = rol.trim().toUpperCase();
+        return limpio.startsWith("ROLE_") ? limpio.substring(5) : limpio;
+    }
+
+    private String aTexto(Object valor) {
+        return valor == null ? null : String.valueOf(valor);
+    }
+
+    private Integer aEntero(Object valor) {
+        return valor instanceof Number numero ? numero.intValue() : null;
+    }
+
+    private java.time.LocalDate aFecha(Object valor) {
+        if (valor instanceof java.time.LocalDate fecha) return fecha;
+        if (valor instanceof java.sql.Date fecha) return fecha.toLocalDate();
+        if (valor instanceof java.sql.Timestamp ts) return ts.toLocalDateTime().toLocalDate();
+        return null;
+    }
+
+    /** VENDEDOR explicito, o rol nulo (comportamiento historico del login). */
+    private boolean esVendedor(Usuario usuario) {
+        if (usuario == null) {
+            return false;
+        }
+        if (usuario.getRol() == null) {
+            return true;
+        }
+        String rol = usuario.getRol().name().toUpperCase();
+        return rol.equals(RolUsuario.VENDEDOR.name()) || rol.equals("ROLE_" + RolUsuario.VENDEDOR.name());
     }
 
     @Transactional
@@ -74,6 +140,7 @@ public class VendedorService {
                 .telefono(persona.getTelefono())
                 .usuario(usuario.getUsuario())
                 .rol(usuario.getRol() == null ? RolUsuario.VENDEDOR.name() : usuario.getRol().name())
+                .activo(usuario.getContrasena() != null && !usuario.getContrasena().isBlank())
                 .build();
     }
 

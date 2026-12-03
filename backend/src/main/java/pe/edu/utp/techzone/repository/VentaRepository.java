@@ -6,6 +6,7 @@ import org.springframework.data.repository.query.Param;
 import pe.edu.utp.techzone.entity.Venta;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 public interface VentaRepository extends JpaRepository<Venta, String> {
@@ -13,63 +14,76 @@ public interface VentaRepository extends JpaRepository<Venta, String> {
     List<Venta> findByPersonaIdPersonaOrderByFechaEmisionDesc(String idPersona);
     List<Venta> findAllByOrderByFechaEmisionDesc();
 
-    @Query(value = """
-        SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(numero_documento, '-', -1) AS UNSIGNED)), 0)
-        FROM venta
-        WHERE numero_documento LIKE CONCAT(:serie, '-%')
-        """, nativeQuery = true)
-    long maxCorrelativoPorSerie(@Param("serie") String serie);
+    @Query("""
+            select count(v) from Venta v
+            where v.persona.idPersona = :idPersona
+              and v.fechaEmision between :desde and :hasta
+            """)
+    long contarVentasPorPersona(@Param("idPersona") String idPersona,
+                                @Param("desde") LocalDateTime desde,
+                                @Param("hasta") LocalDateTime hasta);
+
+    /**
+     * Numeros de comprobante de una serie (formato SERIE-00000000). JPQL
+     * portable: funciona igual en H2 (pruebas) y MySQL (produccion) sin
+     * funciones nativas, y VentaService calcula el siguiente correlativo.
+     */
+    @Query("""
+            select v.numeroDocumento from Venta v
+            where v.numeroDocumento like concat(:serie, '-%')
+            """)
+    List<String> findNumerosDocumentoPorSerie(@Param("serie") String serie);
+
+    /**
+     * Mayor correlativo ya registrado para la serie (B001 / F001).
+     * Se usa para calcular el siguiente consecutivo y asignarlo en Venta.
+     */
+    @Query("""
+            select max(v.correlativo) from Venta v
+            where v.serie = :serie
+            """)
+    Integer maxCorrelativoPorSerie(@Param("serie") String serie);
 
     @Query(value = """
         SELECT COALESCE(p.nombre, 'Sin ventas')
         FROM detalle_venta dv
         INNER JOIN producto p ON dv.id_producto = p.id_producto
         INNER JOIN venta v ON dv.id_venta = v.id_venta
-        WHERE EXTRACT(MONTH FROM v.fecha_emision) = EXTRACT(MONTH FROM CURRENT_DATE)
-        AND EXTRACT(YEAR FROM v.fecha_emision) = EXTRACT(YEAR FROM CURRENT_DATE)
+        WHERE v.fecha_emision >= :desde
         GROUP BY p.nombre
         ORDER BY SUM(dv.cantidad) DESC
         LIMIT 1
         """, nativeQuery = true)
-    String obtenerProductoMasVendidoMes();
+    String obtenerProductoMasVendidoDesde(@Param("desde") LocalDateTime desde);
 
-    @Query(value = """
-        SELECT COALESCE(p.nombre, 'Sin ventas')
-        FROM detalle_venta dv
-        INNER JOIN producto p ON dv.id_producto = p.id_producto
-        INNER JOIN venta v ON dv.id_venta = v.id_venta
-        WHERE v.fecha_emision >= DATE_SUB(CURRENT_DATE, INTERVAL 7 DAY)
-        GROUP BY p.nombre
-        ORDER BY SUM(dv.cantidad) DESC
-        LIMIT 1
-        """, nativeQuery = true)
-    String obtenerProductoMasVendidoSemana();
+    /**
+     * Metricas del dashboard en JPQL portable: funciona en MySQL (produccion)
+     * y en H2 (pruebas) sin funciones nativas que rompan el arranque.
+     */
+    @Query("""
+            select count(v) from Venta v
+            where v.fechaEmision >= :desde
+            """)
+    long contarVentasDesde(@Param("desde") LocalDateTime desde);
 
-    @Query(value = """
-        SELECT COUNT(*) FROM venta
-        WHERE fecha_emision >= DATE_SUB(CURRENT_DATE, INTERVAL 7 DAY)
-        """, nativeQuery = true)
-    long contarVentasSemana();
-
-    @Query(value = """
-        SELECT COUNT(DISTINCT id_cliente) FROM venta
-        """, nativeQuery = true)
+    @Query("""
+            select count(distinct v.cliente.idCliente) from Venta v
+            """)
     long contarClientesCompraron();
 
-    @Query(value = """
-        SELECT COALESCE(SUM(dv.subtotal), 0)
-        FROM detalle_venta dv
-        INNER JOIN venta v ON dv.id_venta = v.id_venta
-        WHERE v.fecha_emision >= DATE_SUB(CURRENT_DATE, INTERVAL 7 DAY)
-        """, nativeQuery = true)
-    BigDecimal obtenerIngresosSemana();
+    @Query("""
+            select coalesce(sum(d.subtotal), 0) from DetalleVenta d
+            where d.venta.fechaEmision >= :desde
+            """)
+    BigDecimal sumIngresosDesde(@Param("desde") LocalDateTime desde);
 
-    @Query(value = """
-        SELECT COALESCE(SUM(dv.subtotal), 0)
-        FROM detalle_venta dv
-        INNER JOIN venta v ON dv.id_venta = v.id_venta
-        WHERE EXTRACT(MONTH FROM v.fecha_emision) = EXTRACT(MONTH FROM CURRENT_DATE)
-        AND EXTRACT(YEAR FROM v.fecha_emision) = EXTRACT(YEAR FROM CURRENT_DATE)
-        """, nativeQuery = true)
-    BigDecimal obtenerIngresosMes();
+    @Query("""
+            select p.nombre from DetalleVenta d
+            join d.producto p
+            where d.venta.fechaEmision >= :desde
+            group by p.nombre
+            order by sum(d.cantidad) desc
+            """)
+    List<String> productosMasVendidosDesde(@Param("desde") LocalDateTime desde,
+                                           org.springframework.data.domain.Pageable pageable);
 }

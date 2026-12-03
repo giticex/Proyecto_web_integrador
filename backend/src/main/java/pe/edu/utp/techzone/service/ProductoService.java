@@ -63,6 +63,16 @@ public class ProductoService {
         productoRepository.save(producto);
     }
 
+    /** Reingresa unidades al inventario cuando se registra una devolucion. */
+    @Transactional
+    public void reponerStock(Producto producto, Integer cantidad) {
+        if (cantidad == null || cantidad <= 0) {
+            throw new BusinessException("La cantidad a reponer debe ser mayor a cero");
+        }
+        producto.setStock(producto.getStock() + cantidad);
+        productoRepository.save(producto);
+    }
+
     @Transactional(readOnly = true)
     public Producto obtenerEntidad(Integer id) {
         return productoRepository.findById(id)

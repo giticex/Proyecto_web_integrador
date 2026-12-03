@@ -62,7 +62,10 @@ public class VentaService {
         String idVenta = UUID.randomUUID().toString();
         // Serie oficial SUNAT: F001 para Facturas (TD002), B001 para Boletas (TD001)
         String serie = "TD002".equals(request.getTipoDocumento()) ? "F001" : "B001";
-        String numeroDocumento = generarNumeroComprobante(serie);
+        // El correlativo se calcula contra la BD (max + 1) y NUNCA queda 0/null:
+        // la tabla venta tiene uk_venta_serie_correlativo.
+        int correlativo = siguienteCorrelativo(serie);
+        String numeroDocumento = formatearNumero(serie, correlativo);
 
         Venta venta = Venta.builder()
                 .idVenta(idVenta)
@@ -70,6 +73,8 @@ public class VentaService {
                 .persona(vendedor)
                 .tipoDocumento(tipoDocumento)
                 .numeroDocumento(numeroDocumento)
+                .serie(serie)
+                .correlativo(correlativo)
                 .numeroDocumentoCliente(request.getNumeroDocumento())
                 .medioPago(medioPago)
                 .fechaEmision(LocalDateTime.now())
@@ -120,10 +125,41 @@ public class VentaService {
                 .orElseGet(() -> clienteService.obtenerPersonaDelCliente(usuarioVendedor));
     }
 
-    /** Genera el número de comprobante oficial con formato SERIE-CORRELATIVO (correlativo de 8 dígitos). */
-    private String generarNumeroComprobante(String serie) {
-        long siguiente = ventaRepository.maxCorrelativoPorSerie(serie) + 1;
-        return serie + "-" + String.format("%08d", siguiente);
+    /**
+     * Siguiente correlativo para la serie. Toma el mayor entre la columna
+     * `correlativo` y los numeros ya emitidos (datos historicos sin columna),
+     * y siempre devuelve >= 1.
+     */
+    private int siguienteCorrelativo(String serie) {
+        int desdeColumna = ventaRepository.maxCorrelativoPorSerie(serie) == null
+                ? 0
+                : ventaRepository.maxCorrelativoPorSerie(serie);
+        long desdeNumero = ventaRepository.findNumerosDocumentoPorSerie(serie).stream()
+                .mapToLong(this::correlativoDe)
+                .max()
+                .orElse(0L);
+
+        long siguiente = Math.max(desdeColumna, desdeNumero) + 1;
+        return (int) Math.max(1L, siguiente);
+    }
+
+    /** Formatea el numero oficial SERIE-CORRELATIVO con correlativo de 8 digitos. */
+    private String formatearNumero(String serie, int correlativo) {
+        return serie + "-" + String.format("%08d", correlativo);
+    }
+
+    /** Extrae el correlativo numerico de un comprobante (SERIE-00000012 -> 12). */
+    private long correlativoDe(String numeroDocumento) {
+        if (numeroDocumento == null || numeroDocumento.isBlank()) {
+            return 0L;
+        }
+        int guion = numeroDocumento.lastIndexOf('-');
+        String correlativo = guion >= 0 ? numeroDocumento.substring(guion + 1) : numeroDocumento;
+        try {
+            return Long.parseLong(correlativo.trim());
+        } catch (NumberFormatException ex) {
+            return 0L;
+        }
     }
 
     @Transactional(readOnly = true)
@@ -155,6 +191,34 @@ public class VentaService {
         return ventaRepository.findAllByOrderByFechaEmisionDesc()
                 .stream()
                 .map(this::toDTO)
+                .toList();
+    }
+
+    /**
+     * Listado para la vista "Consultar Comprobantes":
+     * ADMIN / SUPER_ADMIN ven el historial completo; el VENDEDOR solo los
+     * comprobantes que el mismo registro (o los del dia si no tiene propios).
+     */
+    @Transactional(readOnly = true)
+    public List<VentaDTO> listarSegunUsuario(UsuarioAutenticado usuario) {
+        if (usuario == null || !"VENDEDOR".equals(usuario.rol())) {
+            return listarTodas();
+        }
+
+        List<VentaDTO> propias;
+        try {
+            propias = historialVendedor(usuario.usuario());
+        } catch (NotFoundException ex) {
+            propias = List.of();
+        }
+        if (!propias.isEmpty()) {
+            return propias;
+        }
+
+        LocalDateTime inicioDia = LocalDateTime.now().toLocalDate().atStartOfDay();
+        return listarTodas().stream()
+                .filter(v -> v.getFechaEmision() != null
+                        && !v.getFechaEmision().isBefore(inicioDia))
                 .toList();
     }
 
