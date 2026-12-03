@@ -14,7 +14,7 @@ export function AppProvider({ children }) {
   });
 
   const cliente = sesion?.rol === 'CLIENTE' ? sesion : null;
-  const esAdmin = sesion?.rol === 'ADMIN';
+  const esAdmin = sesion?.rol === 'ADMIN' || sesion?.rol === 'SUPER_ADMIN';
   const esVendedor = sesion?.rol === 'VENDEDOR';
 
   // El interceptor HTTP renueva tokens y notifica por evento para mantener

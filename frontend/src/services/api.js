@@ -1,4 +1,8 @@
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api';
+// En produccion (Vercel/Render) se usa /api si no se define VITE_API_URL.
+// En desarrollo local se apunta directo al backend Spring Boot.
+const API_URL =
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.DEV ? 'http://localhost:8080/api' : '/api');
 const CLAVE_SESION = 'sesion';
 const TIMEOUT_POR_DEFECTO = 15000;
 const EVENTO_SESION = 'tz:sesion-actualizada';
@@ -220,6 +224,31 @@ export const catalogoService = {
 export const vendedorService = {
   listar: () => request('/vendedores'),
   crear: (vendedor) => request('/vendedores', { method: 'POST', body: vendedor })
+};
+
+/** Cajas: apertura, cierre, consulta de turno activo y auditoria. */
+export const cajaService = {
+  abrir: (datos) => request('/cajas/abrir', { method: 'POST', body: datos }),
+  cerrar: (idCaja, datos) => request(`/cajas/${idCaja}/cerrar`, { method: 'POST', body: datos }),
+  activa: () => request('/cajas/activa'),
+  listar: () => request('/cajas'),
+  buscar: (idCaja) => request(`/cajas/${idCaja}`)
+};
+
+/** Devoluciones: registra la devolucion, repone stock y emite la nota de credito. */
+export const devolucionService = {
+  registrar: (datos) => request('/devoluciones', { method: 'POST', body: datos }),
+  listar: () => request('/devoluciones'),
+  porVenta: (idVenta) => request(`/devoluciones/venta/${idVenta}`),
+  buscar: (idDevolucion) => request(`/devoluciones/${idDevolucion}`)
+};
+
+/** Notas de credito emitidas por devolucion. */
+export const notaCreditoService = {
+  listar: () => request('/notas-credito'),
+  mias: () => request('/notas-credito/mias'),
+  porVenta: (idVenta) => request(`/notas-credito/venta/${idVenta}`),
+  buscar: (idNotaCredito) => request(`/notas-credito/${idNotaCredito}`)
 };
 
 export { API_URL, EVENTO_SESION };
