@@ -15,14 +15,18 @@ export default function Dashboard() {
   useEffect(() => {
     async function cargar() {
       try {
-        const [resumen, historial] = await Promise.all([
-          dashboardService.obtener(),
-          ventaService.listar()
-        ]);
+        // Las metricas son obligatorias; el listado de ventas recientes es
+        // opcional para que un fallo aislado no rompa el dashboard.
+        const resumen = await dashboardService.obtener();
         setDatos(resumen);
-        setVentas(historial || []);
       } catch (error) {
         setMensaje(error.message);
+      }
+
+      try {
+        setVentas((await ventaService.listar()) || []);
+      } catch {
+        // Sin permiso o sin datos: la tabla de ultimas compras queda vacia.
       } finally {
         setCargando(false);
       }

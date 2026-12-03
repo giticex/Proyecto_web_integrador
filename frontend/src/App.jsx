@@ -102,9 +102,17 @@ export default function App() {
               <Route path={RUTAS.carrito} element={<Carrito />} />
             </Route>
 
-            <Route element={<ProtectedRoute roles={['ADMIN', 'VENDEDOR']} />}>
+            {/* POS: operacion exclusiva del VENDEDOR. Un ADMIN que entre por URL
+                directa es redirigido a su Dashboard por ProtectedRoute. */}
+            <Route element={<ProtectedRoute roles={['VENDEDOR']} />}>
               <Route path={RUTAS.puntoventa} element={<PuntoVenta />} />
+            </Route>
+
+            <Route element={<ProtectedRoute roles={['ADMIN', 'SUPER_ADMIN', 'VENDEDOR']} />}>
               <Route path={RUTAS.devoluciones} element={<DevolucionesPorRol />} />
+            </Route>
+
+            <Route element={<ProtectedRoute roles={['ADMIN', 'SUPER_ADMIN', 'VENDEDOR', 'CLIENTE']} />}>
               <Route path={RUTAS.comprobantes} element={<ConsultarComprobantes />} />
             </Route>
 
@@ -113,7 +121,7 @@ export default function App() {
               <Route path={RUTAS.cierre} element={<CierreCaja />} />
             </Route>
 
-            <Route element={<ProtectedRoute roles={['ADMIN']} />}>
+            <Route element={<ProtectedRoute roles={['ADMIN', 'SUPER_ADMIN']} />}>
               <Route path={RUTAS.dashboard} element={<Dashboard />} />
               <Route path={RUTAS.inventario} element={<Inventario />} />
               <Route path={RUTAS.clientes} element={<Clientes />} />
@@ -122,11 +130,11 @@ export default function App() {
               <Route path={RUTAS.auditoriacajas} element={<AuditoriaCajas />} />
             </Route>
 
-            <Route element={<ProtectedRoute roles={['ADMIN', 'CLIENTE']} />}>
+            <Route element={<ProtectedRoute roles={['ADMIN', 'SUPER_ADMIN', 'CLIENTE']} />}>
               <Route path={RUTAS.historial} element={<Historial />} />
             </Route>
 
-            <Route element={<ProtectedRoute roles={['ADMIN', 'VENDEDOR', 'CLIENTE']} />}>
+            <Route element={<ProtectedRoute roles={['ADMIN', 'SUPER_ADMIN', 'VENDEDOR', 'CLIENTE']} />}>
               <Route path={RUTAS.comprobante} element={<ComprobanteRuta />} />
             </Route>
 

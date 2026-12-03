@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Check, FileWarning, Printer, RotateCcw, Search, X } from 'lucide-react';
-import { ventaService } from '../../services/api';
-import { registrarNotaCredito } from '../../utils/caja';
-
-const soles = (valor) => `S/ ${Number(valor || 0).toFixed(2)}`;
+import { Check, FileWarning, Loader2, Printer, RotateCcw, Search, X } from 'lucide-react';
+import { devolucionService, notaCreditoService, ventaService } from '../../services/api';
+import { fechaHora, mensajeErrorCaja, soles } from '../../utils/caja';
+import NotaCreditoModal from '../../components/NotaCreditoModal';
 
 const normalizarComprobante = (valor) =>
   String(valor || '')
@@ -11,9 +10,9 @@ const normalizarComprobante = (valor) =>
     .toUpperCase();
 
 const etiquetaComprobante = (venta) =>
-  venta?.numeroComprobante || venta?.numeroDocumento || venta?.idVenta || venta?.id || '—';
+  venta?.numeroDocumento || venta?.numeroComprobante || venta?.idVenta || '—';
 
-// Búsqueda flexible: comprobante completo/incluido, ID de venta o correlativo (dígitos).
+// Búsqueda flexible: comprobante completo/incluido, ID de venta o documento del cliente.
 const buscarVenta = (listaVentas, criterio) => {
   if (!criterio.trim()) return null;
   const busquedaLimpia = criterio.replace(/\s+/g, '').toUpperCase();
@@ -21,9 +20,9 @@ const buscarVenta = (listaVentas, criterio) => {
 
   return (
     (listaVentas || []).find((v) => {
-      const compOficial = normalizarComprobante(v.numeroComprobante || v.numeroDocumento);
-      const docCliente = String(v.numeroDocumentoCliente || v.numeroDocumento || '').replace(/\s+/g, '');
-      const idStr = String(v.idVenta || v.id || '');
+      const compOficial = normalizarComprobante(v.numeroDocumento);
+      const docCliente = String(v.numeroDocumentoCliente || '').replace(/\s+/g, '');
+      const idStr = String(v.idVenta || '');
 
       if (compOficial && compOficial === busquedaLimpia) return true;
       if (compOficial && compOficial.includes(busquedaLimpia)) return true;
@@ -48,23 +47,31 @@ export default function Devoluciones() {
   const [ventas, setVentas] = useState(null);
   const [ventaSel, setVentaSel] = useState(null);
   const [seleccion, setSeleccion] = useState([]);
+  const [motivo, setMotivo] = useState(MOTIVOS[0]);
+  const [observaciones, setObservaciones] = useState('');
   const [mensaje, setMensaje] = useState('');
-  const [nota, setNota] = useState(null);
+  const [error, setError] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [devolucion, setDevolucion] = useState(null);
+  const [devolucionesPrevias, setDevolucionesPrevias] = useState([]);
+  const [notaVisible, setNotaVisible] = useState(false);
 
   useEffect(() => {
     ventaService
       .listar()
       .then(setVentas)
-      .catch(() => {});
+      .catch((err) => setError(mensajeErrorCaja(err)));
   }, []);
 
   async function buscar(e) {
     e.preventDefault();
+    setError('');
     setMensaje('');
     setVentaSel(null);
-    setNota(null);
+    setDevolucion(null);
+    setNotaVisible(false);
     if (!termino.trim()) {
-      setMensaje('Ingresa un número de comprobante (ej. B001-00000045) para buscar.');
+      setError('Ingresa un número de comprobante (ej. B001-00000045) para buscar.');
       return;
     }
     try {
@@ -72,28 +79,37 @@ export default function Devoluciones() {
       setVentas(data);
       const encontrado = buscarVenta(data, termino);
       if (!encontrado) {
-        setMensaje(`No se encontró ningún comprobante con "${termino}". Prueba con uno de los disponibles:`);
+        setError(`No se encontró ningún comprobante con "${termino}". Prueba con uno de los disponibles.`);
         return;
       }
-      seleccionarVenta(encontrado);
-    } catch (error) {
-      setMensaje(error.message);
+      await seleccionarVenta(encontrado);
+    } catch (err) {
+      setError(mensajeErrorCaja(err));
     }
   }
 
-  function seleccionarVenta(venta) {
+  async function seleccionarVenta(venta) {
     setVentaSel(venta);
-    setNota(null);
+    setDevolucion(null);
+    setNotaVisible(false);
+    setError('');
     setMensaje('');
     setSeleccion(
-      (venta.detalles || []).map(() => ({ checked: false, cantidad: 1, motivo: MOTIVOS[0] }))
+      (venta.detalles || []).map(() => ({ checked: false, cantidad: 1 }))
     );
+    try {
+      const previas = await devolucionService.porVenta(venta.idVenta);
+      setDevolucionesPrevias(previas || []);
+    } catch {
+      setDevolucionesPrevias([]);
+    }
   }
 
   function alternar(indice) {
     setSeleccion((prev) =>
       prev.map((item, i) => (i === indice ? { ...item, checked: !item.checked } : item))
     );
+    setError('');
   }
 
   function cambiarCantidad(indice, valor) {
@@ -102,9 +118,11 @@ export default function Devoluciones() {
     setSeleccion((prev) => prev.map((item, i) => (i === indice ? { ...item, cantidad: num } : item)));
   }
 
-  function cambiarMotivo(indice, valor) {
-    setSeleccion((prev) => prev.map((item, i) => (i === indice ? { ...item, motivo: valor } : item)));
-  }
+  const yaDevuelto = (idProducto) =>
+    devolucionesPrevias
+      .flatMap((d) => d.items || [])
+      .filter((item) => item.idProducto === idProducto)
+      .reduce((acc, item) => acc + Number(item.cantidad || 0), 0);
 
   const totalReembolso = ventaSel
     ? ventaSel.detalles.reduce(
@@ -114,34 +132,67 @@ export default function Devoluciones() {
       )
     : 0;
 
-  function generarNota() {
+  async function registrarDevolucion() {
+    setError('');
+    setMensaje('');
+
     const items = ventaSel.detalles
       .map((detalle, i) => ({ detalle, sel: seleccion[i] }))
-      .filter(({ sel }) => sel.checked)
-      .map(({ detalle, sel }) => ({
-        producto: detalle.producto,
-        cantidad: sel.cantidad,
-        precioUnitario: detalle.precioUnitario,
-        subtotal: Number(detalle.precioUnitario) * sel.cantidad,
-        motivo: sel.motivo
-      }));
+      .filter(({ sel }) => sel?.checked)
+      .map(({ detalle, sel }) => ({ idProducto: detalle.idProducto, cantidad: sel.cantidad }));
 
     if (items.length === 0) {
-      setMensaje('Selecciona al menos un ítem para devolver.');
+      setError('Selecciona al menos un ítem para devolver.');
+      return;
+    }
+    if (!motivo) {
+      setError('Selecciona el motivo de la devolución.');
       return;
     }
 
-    const notaCredito = {
-      idNota: `NC001-${Date.now().toString(36).toUpperCase().slice(-6)}`,
-      fecha: new Date().toISOString(),
-      comprobante: ventaSel.numeroDocumento,
-      cliente: ventaSel.cliente,
-      total: totalReembolso,
-      items
-    };
-    registrarNotaCredito(notaCredito);
-    setNota(notaCredito);
+    setEnviando(true);
+    try {
+      const registrada = await devolucionService.registrar({
+        idVenta: ventaSel.idVenta,
+        motivo,
+        observaciones: observaciones.trim() || null,
+        items
+      });
+
+      // El backend ya emite la nota; si el DTO no la incluyera, se consulta
+      // por venta para garantizar el comprobante en pantalla.
+      let conNota = registrada;
+      if (!registrada.notaCredito) {
+        try {
+          const notas = await notaCreditoService.porVenta(ventaSel.idVenta);
+          if (notas?.length) {
+            conNota = { ...registrada, notaCredito: notas[0] };
+          }
+        } catch {
+          // Sin nota recuperable: se mantiene el mensaje de exito sin modal.
+        }
+      }
+
+      setDevolucion(conNota);
+      setDevolucionesPrevias((prev) => [conNota, ...prev]);
+      setMensaje('Devolución registrada. La nota de crédito se generó correctamente.');
+      if (conNota.notaCredito) setNotaVisible(true);
+    } catch (err) {
+      setError(mensajeErrorCaja(err));
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  function nuevaBusqueda() {
+    setDevolucion(null);
+    setNotaVisible(false);
+    setVentaSel(null);
+    setTermino('');
+    setObservaciones('');
+    setSeleccion([]);
     setMensaje('');
+    setError('');
   }
 
   return (
@@ -150,7 +201,7 @@ export default function Devoluciones() {
         <div>
           <span className="tzHeroTag">Post-venta</span>
           <h2>Devoluciones y Anulaciones</h2>
-          <p>Busca un comprobante y genera la nota de crédito correspondiente.</p>
+          <p>Busca un comprobante, selecciona los ítems y registra la devolución en el sistema.</p>
         </div>
         <RotateCcw size={42} />
       </div>
@@ -167,17 +218,18 @@ export default function Devoluciones() {
         </button>
       </form>
 
-      {mensaje && <div className="tzCard tzError">{mensaje}</div>}
+      {error && <div className="tzCard tzError">{error}</div>}
+      {mensaje && <div className="tzCard" style={{ borderLeft: '4px solid #16a34a' }}>{mensaje}</div>}
 
-      {!ventaSel && !nota && ventas && ventas.length > 0 && (
+      {!ventaSel && !devolucion && ventas && ventas.length > 0 && (
         <div className="tzCard">
           <h3 className="tzCardTitle">
-            <FileWarning size={18} /> Comprobantes disponibles para prueba
+            <FileWarning size={18} /> Comprobantes disponibles
           </h3>
           <div className="tzSugerencias">
             {ventas.slice(0, 10).map((v) => (
               <button
-                key={v.idVenta || v.id}
+                key={v.idVenta}
                 type="button"
                 className="tzSugerencia"
                 onClick={() => {
@@ -195,14 +247,15 @@ export default function Devoluciones() {
         </div>
       )}
 
-      {ventaSel && !nota && (
+      {ventaSel && !devolucion && (
         <>
           <div className="tzCard tzVentaHead">
             <div>
               <span className="tzHeroTag">Comprobante</span>
               <h3>{etiquetaComprobante(ventaSel)}</h3>
               <p>
-                {ventaSel.tipoDocumento} · {ventaSel.cliente} · {ventaSel.medioPago}
+                {ventaSel.tipoDocumento} · {ventaSel.cliente} · {ventaSel.medioPago} ·{' '}
+                {fechaHora(ventaSel.fechaEmision)}
               </p>
             </div>
             <div className="tzVentaHeadTotal">
@@ -218,52 +271,68 @@ export default function Devoluciones() {
                   <th></th>
                   <th>Producto</th>
                   <th>Cant. comprada</th>
+                  <th>Ya devuelto</th>
                   <th>P. Unit</th>
                   <th>Cant. a devolver</th>
-                  <th>Motivo</th>
                 </tr>
               </thead>
               <tbody>
-                {ventaSel.detalles.map((detalle, i) => (
-                  <tr key={`${detalle.idProducto}-${i}`} className={seleccion[i]?.checked ? 'tzFilaActiva' : ''}>
-                    <td>
-                      <input
-                        type="checkbox"
-                        className="tzCheck"
-                        checked={seleccion[i]?.checked || false}
-                        onChange={() => alternar(i)}
-                      />
-                    </td>
-                    <td>{detalle.producto}</td>
-                    <td>{detalle.cantidad}</td>
-                    <td>{soles(detalle.precioUnitario)}</td>
-                    <td>
-                      <input
-                        type="number"
-                        className="tzCantidad"
-                        min="1"
-                        max={detalle.cantidad}
-                        value={seleccion[i]?.cantidad || 1}
-                        disabled={!seleccion[i]?.checked}
-                        onChange={(e) => cambiarCantidad(i, e.target.value)}
-                      />
-                    </td>
-                    <td>
-                      <select
-                        className="tzSelectInline"
-                        value={seleccion[i]?.motivo || MOTIVOS[0]}
-                        disabled={!seleccion[i]?.checked}
-                        onChange={(e) => cambiarMotivo(i, e.target.value)}
-                      >
-                        {MOTIVOS.map((motivo) => (
-                          <option key={motivo}>{motivo}</option>
-                        ))}
-                      </select>
-                    </td>
-                  </tr>
-                ))}
+                {ventaSel.detalles.map((detalle, i) => {
+                  const devueltas = yaDevuelto(detalle.idProducto);
+                  return (
+                    <tr key={`${detalle.idProducto}-${i}`} className={seleccion[i]?.checked ? 'tzFilaActiva' : ''}>
+                      <td>
+                        <input
+                          type="checkbox"
+                          className="tzCheck"
+                          checked={seleccion[i]?.checked || false}
+                          disabled={devueltas >= detalle.cantidad || enviando}
+                          onChange={() => alternar(i)}
+                        />
+                      </td>
+                      <td>{detalle.producto}</td>
+                      <td>{detalle.cantidad}</td>
+                      <td>{devueltas}</td>
+                      <td>{soles(detalle.precioUnitario)}</td>
+                      <td>
+                        <input
+                          type="number"
+                          className="tzCantidad"
+                          min="1"
+                          max={Math.max(1, detalle.cantidad - devueltas)}
+                          value={seleccion[i]?.cantidad || 1}
+                          disabled={!seleccion[i]?.checked || enviando}
+                          onChange={(e) => cambiarCantidad(i, e.target.value)}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
+          </div>
+
+          <div className="tzCard">
+            <div className="tzGrid2">
+              <div className="tzField">
+                <label>Motivo de la devolución</label>
+                <select value={motivo} onChange={(e) => setMotivo(e.target.value)} disabled={enviando}>
+                  {MOTIVOS.map((m) => (
+                    <option key={m}>{m}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="tzField">
+                <label>Observaciones</label>
+                <input
+                  value={observaciones}
+                  onChange={(e) => setObservaciones(e.target.value)}
+                  placeholder="Detalle adicional (opcional)"
+                  maxLength={255}
+                  disabled={enviando}
+                />
+              </div>
+            </div>
           </div>
 
           <div className="tzDevolucionFooter">
@@ -271,43 +340,64 @@ export default function Devoluciones() {
               <span>Total a reembolsar</span>
               <strong>{soles(totalReembolso)}</strong>
             </div>
-            <button type="button" className="tzBtn tzBtnGreen" onClick={generarNota}>
-              <FileWarning size={18} /> GENERAR NOTA DE CRÉDITO / ANULAR
+            <button
+              type="button"
+              className="tzBtn tzBtnGreen"
+              onClick={registrarDevolucion}
+              disabled={enviando}
+            >
+              {enviando ? <Loader2 size={18} className="spin" /> : <FileWarning size={18} />}
+              {enviando ? ' REGISTRANDO...' : ' REGISTRAR DEVOLUCIÓN / NOTA DE CRÉDITO'}
             </button>
           </div>
         </>
       )}
 
-      {nota && (
-        <div className="tzReporteZ">
+      {devolucion && (
+        <div className="tzCard tzReporteZ">
           <div className="tzReporteZHead">
-            <strong>NOTA DE CRÉDITO {nota.idNota}</strong>
-            <span>{new Date(nota.fecha).toLocaleString('es-PE')}</span>
+            <strong>NOTA DE CRÉDITO {devolucion.notaCredito?.numero || '—'}</strong>
+            <span>{fechaHora(devolucion.fechaRegistro)}</span>
           </div>
-          <div className="tzStat"><span>Comprobante original</span><strong>{nota.comprobante}</strong></div>
-          <div className="tzStat"><span>Cliente</span><strong>{nota.cliente}</strong></div>
-          {nota.items.map((item, i) => (
-            <div className="tzStat" key={i}>
-              <span>{item.cantidad}x {item.producto} ({item.motivo})</span>
+          <div className="tzStat"><span>Devolución</span><strong>#{devolucion.idDevolucion}</strong></div>
+          <div className="tzStat"><span>Comprobante original</span><strong>{devolucion.numeroDocumentoVenta}</strong></div>
+          <div className="tzStat"><span>Cliente</span><strong>{devolucion.cliente}</strong></div>
+          <div className="tzStat"><span>Motivo</span><strong>{devolucion.motivo}</strong></div>
+          {devolucion.items?.map((item) => (
+            <div className="tzStat" key={`${item.idProducto}-${item.cantidad}`}>
+              <span>{item.cantidad}x {item.producto}</span>
               <strong>{soles(item.subtotal)}</strong>
             </div>
           ))}
           <div className="tzDiferencia tzDifOk">
-            <span>TOTAL A REEMBOLSAR</span>
-            <strong>{soles(nota.total)}</strong>
+            <span>TOTAL REEMBOLSADO</span>
+            <strong>{soles(devolucion.monto)}</strong>
           </div>
           <div className="tzBtnRow">
-            <button type="button" className="tzBtn tzBtnPrimary" onClick={() => window.print()}>
-              <Printer size={18} /> Imprimir Nota
+            <button
+              type="button"
+              className="tzBtn tzBtnPrimary"
+              onClick={() => setNotaVisible(true)}
+            >
+              <Printer size={18} /> Ver / Imprimir Nota de Crédito
             </button>
-            <button type="button" className="tzBtn tzBtnGhost" onClick={() => { setNota(null); setVentaSel(null); setTermino(''); }}>
+            <button type="button" className="tzBtn tzBtnGhost" onClick={nuevaBusqueda}>
               <X size={18} /> Nueva búsqueda
             </button>
           </div>
           <p className="tzNotaHint">
-            <Check size={14} /> Nota registrada localmente. El reingreso de stock se aplicará cuando exista el endpoint de devoluciones en el backend.
+            <Check size={14} /> Devolución persistida en MySQL: stock reingresado, egreso de caja
+            registrado (si fue efectivo) y nota de crédito emitida.
           </p>
         </div>
+      )}
+
+      {notaVisible && devolucion?.notaCredito && (
+        <NotaCreditoModal
+          nota={devolucion.notaCredito}
+          devolucion={devolucion}
+          onClose={() => setNotaVisible(false)}
+        />
       )}
     </section>
   );

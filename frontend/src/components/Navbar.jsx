@@ -1,4 +1,4 @@
-import { FileCheck, History, LogOut, Package, ShoppingCart, UserRound } from 'lucide-react';
+import { FileCheck2, LogOut, Package, ShoppingCart, UserRound } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import SidebarAdmin from './SidebarAdmin';
@@ -13,7 +13,7 @@ export default function Navbar() {
 
   const categoriasCliente = [
     {
-      titulo: 'Tienda',
+      titulo: 'Mi cuenta',
       items: [
         { id: 'productos', texto: 'Catálogo de Compras', icono: Package },
         {
@@ -22,8 +22,7 @@ export default function Navbar() {
           icono: ShoppingCart,
           badge: cantidadTotalItems > 0 ? cantidadTotalItems : null
         },
-        { id: 'comprobante', texto: 'Facturas y Boletas', icono: FileCheck },
-        { id: 'historial', texto: 'Historial de Compras', icono: History }
+        { id: 'historial', texto: 'Mis Comprobantes', icono: FileCheck2 }
       ]
     }
   ];
@@ -65,7 +64,7 @@ export default function Navbar() {
           <div className="usuarioNombres">
             <strong>{sesion?.nombre} {sesion?.apellido}</strong>
             <span className="usuarioRolBadge">
-              {sesion?.rol === 'ADMIN' ? 'Administrador General' : sesion?.rol === 'VENDEDOR' ? 'Vendedor' : 'Cliente'}
+              {sesion?.rol === 'ADMIN' || sesion?.rol === 'SUPER_ADMIN' ? 'Administrador General' : sesion?.rol === 'VENDEDOR' ? 'Vendedor' : 'Cliente'}
             </span>
           </div>
         </div>

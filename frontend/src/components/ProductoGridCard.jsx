@@ -3,7 +3,7 @@ import { Check, ShoppingCart } from 'lucide-react';
 import { formatoMoneda } from '../utils/format';
 import { obtenerImagenProducto } from '../utils/productImages';
 
-export default function ProductoGridCard({ producto, onAgregar, mostrarStockExacto = true }) {
+export default function ProductoGridCard({ producto, onAgregar, mostrarStockExacto = true, permitirCompra = true }) {
   const [agregado, setAgregado] = useState(false);
   const stockNum = Number(producto.stock || 0);
   const agotado = stockNum <= 0;
@@ -53,22 +53,26 @@ export default function ProductoGridCard({ producto, onAgregar, mostrarStockExac
 
         <div className="productoFooter">
           <strong>{formatoMoneda(producto.precio)}</strong>
-          <button
-            className={`btnPrincipal ${agregado ? 'btnAgregado' : ''}`}
-            disabled={agotado}
-            onClick={handleAgregar}
-            type="button"
-          >
-            {agregado ? (
-              <>
-                <Check size={16} /> ¡Agregado!
-              </>
-            ) : (
-              <>
-                <ShoppingCart size={16} /> Agregar
-              </>
-            )}
-          </button>
+          {permitirCompra ? (
+            <button
+              className={`btnPrincipal ${agregado ? 'btnAgregado' : ''}`}
+              disabled={agotado}
+              onClick={handleAgregar}
+              type="button"
+            >
+              {agregado ? (
+                <>
+                  <Check size={16} /> ¡Agregado!
+                </>
+              ) : (
+                <>
+                  <ShoppingCart size={16} /> Agregar
+                </>
+              )}
+            </button>
+          ) : (
+            <span className="stockTag disponible">Solo gestión</span>
+          )}
         </div>
       </div>
     </article>

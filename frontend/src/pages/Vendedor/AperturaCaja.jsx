@@ -1,44 +1,72 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CalendarClock, Unlock, UserRound } from 'lucide-react';
+import { CalendarClock, CircleCheck, Unlock, UserRound } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { abrirCaja, obtenerCaja } from '../../utils/caja';
-
-const soles = (valor) => `S/ ${Number(valor || 0).toFixed(2)}`;
+import { cajaService } from '../../services/api';
+import { fechaHora, mensajeErrorCaja, soles } from '../../utils/caja';
 
 export default function AperturaCaja() {
   const { sesion } = useApp();
   const navigate = useNavigate();
-  const cajaActual = obtenerCaja();
-  const fechaApertura = new Date();
 
+  const [cajaActual, setCajaActual] = useState(null);
+  const [cargandoCaja, setCargandoCaja] = useState(true);
   const [fondo, setFondo] = useState('');
   const [observaciones, setObservaciones] = useState('');
-  const [mensaje, setMensaje] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState('');
+  const [exito, setExito] = useState('');
 
   const cajero =
     `${sesion?.nombre || ''} ${sesion?.apellido || ''}`.trim() ||
     sesion?.usuario ||
     'Cajero';
-  const fechaHora = fechaApertura.toLocaleString('es-PE', {
-    dateStyle: 'long',
-    timeStyle: 'short'
-  });
+  const ahora = new Date();
 
-  function abrir(e) {
+  const consultarCajaActiva = useCallback(async () => {
+    setCargandoCaja(true);
+    setError('');
+    try {
+      const caja = await cajaService.activa();
+      setCajaActual(caja || null);
+    } catch (err) {
+      setError(mensajeErrorCaja(err));
+    } finally {
+      setCargandoCaja(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    consultarCajaActiva();
+  }, [consultarCajaActiva]);
+
+  async function abrir(e) {
     e.preventDefault();
-    if (fondo === '' || Number(fondo) < 0) {
-      setMensaje('Ingresa un monto de fondo inicial válido.');
+    setError('');
+    setExito('');
+
+    const monto = Number(fondo);
+    if (fondo === '' || Number.isNaN(monto) || monto < 0) {
+      setError('Ingresa un monto de fondo inicial válido.');
       return;
     }
-    abrirCaja({
-      cajero,
-      usuario: sesion?.usuario,
-      fondoInicial: Number(fondo),
-      observaciones: observaciones.trim(),
-      fechaApertura: fechaApertura.toISOString()
-    });
-    navigate('/pos');
+
+    setEnviando(true);
+    try {
+      const caja = await cajaService.abrir({
+        montoInicial: monto,
+        observaciones: observaciones.trim() || null
+      });
+      setCajaActual(caja);
+      setExito(`Caja #${caja.idCaja} abierta con ${soles(caja.montoInicial)} de fondo inicial.`);
+      setFondo('');
+      setObservaciones('');
+      setTimeout(() => navigate('/pos'), 900);
+    } catch (err) {
+      setError(mensajeErrorCaja(err));
+    } finally {
+      setEnviando(false);
+    }
   }
 
   return (
@@ -52,15 +80,27 @@ export default function AperturaCaja() {
         <Unlock size={42} />
       </div>
 
-      {cajaActual && (
-        <div className="tzCard tzAviso">
-          <span>
-            Ya existe una caja abierta por <strong>{cajaActual.cajero}</strong> con fondo de{' '}
-            <strong>{soles(cajaActual.fondoInicial)}</strong>.
-          </span>
-          <button type="button" className="tzBtn tzBtnPrimary" onClick={() => navigate('/pos')}>
-            Ir al Punto de Venta
-          </button>
+      {cargandoCaja ? (
+        <div className="tzCard tzEmpty">Consultando la caja activa en el servidor...</div>
+      ) : (
+        cajaActual && (
+          <div className="tzCard tzAviso">
+            <span>
+              Ya existe una caja abierta (#{cajaActual.idCaja}) por{' '}
+              <strong>{cajaActual.cajero || cajaActual.usuario}</strong> desde{' '}
+              <strong>{fechaHora(cajaActual.fechaApertura)}</strong> con fondo de{' '}
+              <strong>{soles(cajaActual.montoInicial)}</strong>.
+            </span>
+            <button type="button" className="tzBtn tzBtnPrimary" onClick={() => navigate('/pos')}>
+              Ir al Punto de Venta
+            </button>
+          </div>
+        )
+      )}
+
+      {exito && (
+        <div className="tzCard" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <CircleCheck size={20} /> {exito}
         </div>
       )}
 
@@ -68,7 +108,7 @@ export default function AperturaCaja() {
         <div className="tzField">
           <label>Fecha y hora de apertura</label>
           <div className="tzReadonly">
-            <CalendarClock size={16} /> {fechaHora}
+            <CalendarClock size={16} /> {fechaHora(ahora)}
           </div>
         </div>
 
@@ -88,9 +128,10 @@ export default function AperturaCaja() {
               value={fondo}
               onChange={(e) => {
                 setFondo(e.target.value.replace(/[^0-9.]/g, ''));
-                setMensaje('');
+                setError('');
               }}
               placeholder="0.00"
+              disabled={enviando || Boolean(cajaActual)}
             />
           </div>
         </div>
@@ -102,13 +143,20 @@ export default function AperturaCaja() {
             value={observaciones}
             onChange={(e) => setObservaciones(e.target.value)}
             placeholder="Ej.: 2 billetes de 100, 4 de 50, 10 de 20..."
+            maxLength={255}
+            disabled={enviando || Boolean(cajaActual)}
           />
         </div>
 
-        {mensaje && <div className="tzError">{mensaje}</div>}
+        {error && <div className="tzError">{error}</div>}
 
-        <button type="submit" className="tzBtn tzBtnGreen tzBtnFull">
-          <Unlock size={18} /> ABRIR CAJA E INICIAR VENTAS
+        <button
+          type="submit"
+          className="tzBtn tzBtnGreen tzBtnFull"
+          disabled={enviando || Boolean(cajaActual)}
+        >
+          <Unlock size={18} />
+          {enviando ? ' ABRIENDO CAJA...' : ' ABRIR CAJA E INICIAR VENTAS'}
         </button>
       </form>
     </section>

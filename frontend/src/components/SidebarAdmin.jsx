@@ -1,13 +1,14 @@
-import { BarChart3, Boxes, FileText, KeyRound, Landmark, ReceiptText, RotateCcw, ShoppingCart, Users } from 'lucide-react';
+import { BarChart3, Boxes, FileText, KeyRound, Landmark, ReceiptText, RotateCcw, Users } from 'lucide-react';
 import SidebarMenu from './SidebarMenu';
 
+/**
+ * Menu del rol ADMIN / SUPER_ADMIN: gestion y auditoria unicamente.
+ * El Punto de Venta es operacion exclusiva del VENDEDOR (trazabilidad de caja).
+ */
 export const CATEGORIAS_ADMIN = [
   {
     titulo: 'General',
-    items: [
-      { id: 'dashboard', texto: 'Dashboard & Métricas', icono: BarChart3 },
-      { id: 'puntoventa', texto: 'Punto de Venta (POS)', icono: ShoppingCart }
-    ]
+    items: [{ id: 'dashboard', texto: 'Dashboard & Métricas', icono: BarChart3 }]
   },
   {
     titulo: 'Inventario & Clientes',
@@ -19,7 +20,8 @@ export const CATEGORIAS_ADMIN = [
   {
     titulo: 'Fiscal & Control',
     items: [
-      { id: 'comprobante', texto: 'Facturas y Boletas', icono: ReceiptText },
+      { id: 'comprobantes', texto: 'Comprobantes y Notas de Crédito', icono: ReceiptText },
+      { id: 'comprobante', texto: 'Facturas y Boletas', icono: FileText },
       { id: 'auditoriacajas', texto: 'Auditoría de Cajas', icono: Landmark },
       { id: 'devoluciones', texto: 'Gestión de Devoluciones', icono: RotateCcw },
       { id: 'reportes', texto: 'Reportes SUNAT', icono: FileText }

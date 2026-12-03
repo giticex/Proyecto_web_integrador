@@ -7,6 +7,8 @@ import { Search } from 'lucide-react';
 
 export default function Productos() {
   const { agregarProducto, esAdmin, esVendedor } = useApp();
+  // El ADMIN/SUPER_ADMIN no compra: solo gestiona el catalogo.
+  const puedeComprar = !esAdmin;
   const [productos, setProductos] = useState([]);
   const [busqueda, setBusqueda] = useState('');
   const [categoria, setCategoria] = useState('Todas');
@@ -45,7 +47,11 @@ export default function Productos() {
         <div>
           <span className="miniTag">Catálogo de compras</span>
           <h2>Elige tus productos</h2>
-          <p>Busca, filtra por categoría y agrega productos al carrito de forma rápida.</p>
+          <p>
+            {puedeComprar
+              ? 'Busca, filtra por categoría y agrega productos al carrito de forma rápida.'
+              : 'Vista de gestión: consulta precios y stock. La venta la registra el vendedor en el POS.'}
+          </p>
         </div>
       </div>
 
@@ -73,6 +79,7 @@ export default function Productos() {
               producto={producto}
               onAgregar={agregarProducto}
               mostrarStockExacto={esAdmin || esVendedor}
+              permitirCompra={puedeComprar}
             />
           ))}
         </div>

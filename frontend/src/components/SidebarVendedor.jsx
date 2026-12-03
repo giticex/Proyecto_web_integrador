@@ -14,7 +14,7 @@ export const CATEGORIAS_VENDEDOR = [
     titulo: 'Post-venta',
     items: [
       { id: 'devoluciones', texto: 'Devoluciones', icono: RotateCcw },
-      { id: 'comprobantes', texto: 'Consultar Comprobantes', icono: ReceiptText }
+      { id: 'comprobantes', texto: 'Comprobantes y Notas de Crédito', icono: ReceiptText }
     ]
   }
 ];

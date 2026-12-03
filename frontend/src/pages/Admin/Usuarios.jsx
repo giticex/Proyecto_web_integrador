@@ -74,7 +74,7 @@ export default function Usuarios() {
       {error && <div className="tzCard tzError">{error}</div>}
       {mensaje && <div className="tzCard tzDiferencia tzDifOk">{mensaje}</div>}
 
-      <div className="tzGrid2">
+      <div className="tzUsuariosGrid">
         <div className="tzCard">
           <h3 className="tzCardTitle"><UserPlus size={18} /> Registrar vendedor</h3>
           <form onSubmit={crear}>
@@ -123,28 +123,36 @@ export default function Usuarios() {
           ) : usuarios.length === 0 ? (
             <div className="tzEmpty">No se encontraron usuarios.</div>
           ) : (
-            <table className="tzTable">
-              <thead>
-                <tr>
-                  <th>Usuario</th>
-                  <th>Nombre</th>
-                  <th>Rol</th>
-                  <th>Correo</th>
-                  <th>Teléfono</th>
-                </tr>
-              </thead>
-              <tbody>
-                {usuarios.map((u) => (
-                  <tr key={u.idUsuario || u.usuario}>
-                    <td><strong>{u.usuario}</strong></td>
-                    <td>{u.nombre} {u.apellido}</td>
-                    <td>{u.rol}</td>
-                    <td>{u.correo || '—'}</td>
-                    <td>{u.telefono || '—'}</td>
+            <div className="tzTablaScrollX">
+              <table className="tzTable tzTableCompacta">
+                <thead>
+                  <tr>
+                    <th>Usuario</th>
+                    <th>Nombre</th>
+                    <th>Rol</th>
+                    <th>Correo</th>
+                    <th>Teléfono</th>
+                    <th>Estado</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {usuarios.map((u) => (
+                    <tr key={u.idUsuario || u.usuario}>
+                      <td><strong>{u.usuario}</strong></td>
+                      <td>{u.nombre} {u.apellido}</td>
+                      <td>{u.rol || 'VENDEDOR'}</td>
+                      <td>{u.correo || '—'}</td>
+                      <td>{u.telefono || '—'}</td>
+                      <td>
+                        <span className={`tzPill ${u.activo === false ? 'tzPillBad' : 'tzPillOk'}`}>
+                          {u.activo === false ? 'INACTIVO' : 'ACTIVO'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       </div>

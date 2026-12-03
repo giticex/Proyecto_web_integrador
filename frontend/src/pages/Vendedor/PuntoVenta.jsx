@@ -1,18 +1,39 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Banknote,
   Barcode,
   CreditCard,
+  Loader2,
+  LockKeyhole,
   Plus,
   Minus,
   Trash2,
   ShoppingBag,
   Smartphone
 } from 'lucide-react';
-import { clienteService, productoService, ventaService } from '../../services/api';
+import { cajaService, clienteService, productoService, ventaService } from '../../services/api';
+import { useApp } from '../../context/AppContext';
+import { RUTAS } from '../../routes/rutas';
+import ComprobanteVentaModal from '../../components/ComprobanteVentaModal';
 
 const soles = (valor) => `S/ ${Number(valor || 0).toFixed(2)}`;
+
+/**
+ * Mensaje exacto del backend (400/403/409/500). ApiError ya guarda el cuerpo
+ * JSON en `data.mensaje`; se muestra tal cual para que el cajero sepa la causa.
+ */
+function mensajeDeError(error) {
+  const detalle = error?.data?.mensaje || error?.data?.message;
+  if (detalle) return detalle;
+  if (error?.status === 0 || error?.status === 408) {
+    return 'No se pudo conectar con el servidor. Verifica que el backend esté en línea.';
+  }
+  if (error?.status === 403) return 'No tienes permisos para registrar ventas.';
+  if (error?.status === 409) return 'La operación entra en conflicto con datos existentes.';
+  if (error?.status === 401) return 'Tu sesión expiró. Inicia sesión nuevamente.';
+  return error?.message || 'No se pudo registrar la venta.';
+}
 
 const METODOS_PAGO = [
   { id: 'MP001', nombre: 'Efectivo', icono: Banknote },
@@ -22,6 +43,7 @@ const METODOS_PAGO = [
 ];
 
 export default function PuntoVenta() {
+  const { sesion } = useApp();
   const navigate = useNavigate();
   const [productos, setProductos] = useState([]);
   const [clientes, setClientes] = useState([]);
@@ -37,9 +59,49 @@ export default function PuntoVenta() {
   const [mensaje, setMensaje] = useState('');
   const [cargando, setCargando] = useState(false);
   const [cargandoDatos, setCargandoDatos] = useState(true);
+  const [cajaActiva, setCajaActiva] = useState(null);
+  const [cargandoCaja, setCargandoCaja] = useState(true);
+  const [errorCaja, setErrorCaja] = useState('');
+  const [ventaEmitida, setVentaEmitida] = useState(null);
+  const esVendedor = sesion?.rol === 'VENDEDOR';
+
+  // El cajero solo opera con una caja en estado ABIERTA; ADMIN supervisa.
+  const cajaAbierta = cajaActiva?.estado === 'ABIERTA';
+  const ventaBloqueada = esVendedor && !cajaAbierta;
 
   const searchRef = useRef(null);
   const cobrarRef = useRef(null);
+
+  /**
+   * Consulta GET /api/cajas/activa. Un null, 404 o cualquier estado distinto
+   * de ABIERTA se interpreta como "sin caja abierta" y bloquea la venta.
+   */
+  const verificarCaja = useCallback(async () => {
+    setCargandoCaja(true);
+    setErrorCaja('');
+    try {
+      const caja = await cajaService.activa();
+      if (caja && caja.estado === 'ABIERTA') {
+        setCajaActiva(caja);
+      } else {
+        setCajaActiva(null);
+      }
+      return caja?.estado === 'ABIERTA' ? caja : null;
+    } catch (error) {
+      setCajaActiva(null);
+      // 404 = no hay caja activa; no es un error de red que deba alarmar.
+      if (error?.status !== 404) {
+        setErrorCaja(
+          error?.status === 403
+            ? 'No tienes permisos para consultar la caja.'
+            : error?.message || 'No se pudo verificar el estado de la caja.'
+        );
+      }
+      return null;
+    } finally {
+      setCargandoCaja(false);
+    }
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -60,6 +122,10 @@ export default function PuntoVenta() {
       }
     })();
   }, []);
+
+  useEffect(() => {
+    verificarCaja();
+  }, [verificarCaja]);
 
   const enfocarBuscador = () => requestAnimationFrame(() => searchRef.current?.focus());
 
@@ -207,6 +273,20 @@ export default function PuntoVenta() {
   async function cobrar() {
     setMensaje('');
 
+    if (cargando) return;
+
+    // Se re-verifica la caja en el servidor antes de cobrar: evita bloqueos
+    // falsos por un estado desactualizado y da un mensaje si realmente no hay.
+    if (esVendedor) {
+      const caja = await verificarCaja();
+      if (!caja) {
+        setMensaje(
+          'Debes abrir una caja antes de registrar ventas. Usa el botón "Ir a Apertura de Caja".'
+        );
+        return;
+      }
+    }
+
     if (!idCliente) {
       setMensaje('Selecciona un cliente para la venta.');
       return;
@@ -232,30 +312,59 @@ export default function PuntoVenta() {
       return;
     }
 
+    // El payload debe coincidir con RegistrarVentaRequest: idCliente,
+    // tipoDocumento, medioPago, numeroDocumento e items[{idProducto,cantidad}].
     const request = {
       idCliente,
       tipoDocumento,
       medioPago,
       numeroDocumento,
-      razonSocial: tipoDocumento === 'TD002' ? razonSocial : undefined,
-      items: carrito.map((item) => ({ idProducto: item.idProducto, cantidad: item.cantidad }))
+      items: carrito.map((item) => ({
+        idProducto: Number(item.idProducto),
+        cantidad: Number(item.cantidad)
+      }))
     };
 
     setCargando(true);
     try {
       const venta = await ventaService.registrar(request);
+
+      // 1) Abre el comprobante emitido: ya no depende de navegar a otra ruta.
+      setVentaEmitida(venta);
+      // 2) Limpia la faja y la captura de pago.
       setCarrito([]);
-      navigate('/comprobante', { state: { venta } });
+      setMontoRecibido('');
+      setNumeroDocumento('');
+      setRazonSocial('');
+      setDocError('');
+      // 3) Refresca stock y caja activa con los datos reales del backend.
+      productoService
+        .listar()
+        .then((data) => setProductos(data || []))
+        .catch(() => {});
+      if (esVendedor) verificarCaja();
     } catch (error) {
-      setMensaje(error.message);
+      setMensaje(mensajeDeError(error));
     } finally {
       setCargando(false);
     }
   }
   cobrarRef.current = cobrar;
 
-  if (cargandoDatos) {
-    return <section className="panelVacio">Cargando terminal de venta...</section>;
+  function cerrarComprobante() {
+    setVentaEmitida(null);
+    enfocarBuscador();
+  }
+
+  if (cargandoDatos || cargandoCaja) {
+    return (
+      <section className="panelVacio posCargando">
+        <Loader2 size={22} className="spin" />
+        {cargandoCaja && !cargandoDatos
+          ? 'Verificando el estado de la caja...'
+          : 'Cargando terminal de venta...'}
+      </section>
+    );
   }
 
   return (
@@ -264,7 +373,13 @@ export default function PuntoVenta() {
         <div className="posBrand">
           <ShoppingBag size={26} />
           <strong>TechZone</strong>
-          <span>| CAJA #01</span>
+          <span>
+            {esVendedor
+              ? cajaAbierta
+                ? `| CAJA #${String(cajaActiva.idCaja).padStart(2, '0')}`
+                : '| CAJA CERRADA'
+              : '| SUPERVISIÓN'}
+          </span>
         </div>
         <form className="posSearch" onSubmit={escanear}>
           <Barcode size={24} />
@@ -279,7 +394,37 @@ export default function PuntoVenta() {
         </form>
       </header>
 
-      <div className="posBody">
+      {ventaBloqueada && (
+        <div className="posBloqueo" role="alert">
+          <div className="posBloqueoIcono">
+            <LockKeyhole size={26} />
+          </div>
+          <div className="posBloqueoTexto">
+            <strong>Debes abrir una caja antes de registrar ventas</strong>
+            <span>
+              {errorCaja
+                ? errorCaja
+                : 'No se encontró una caja en estado ABIERTA para tu usuario. Abre el turno con el fondo inicial para habilitar el cobro.'}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="posBtnApertura"
+            onClick={() => navigate(RUTAS.apertura)}
+          >
+            Ir a Apertura de Caja
+          </button>
+          <button
+            type="button"
+            className="tzBtn tzBtnGhost tzBtnMini"
+            onClick={verificarCaja}
+          >
+            <Loader2 size={14} className={cargandoCaja ? 'spin' : ''} /> Reintentar
+          </button>
+        </div>
+      )}
+
+      <div className={`posBody ${ventaBloqueada ? 'posBodyBloqueado' : ''}`}>
         <section className="posLeft">
           <div className="posTableWrap">
             {carrito.length === 0 ? (
@@ -451,12 +596,22 @@ export default function PuntoVenta() {
             <button type="button" className="posBtnCancelar" onClick={volverAlInicio}>
               CANCELAR
             </button>
-            <button type="button" className="posBtnCobrar" disabled={cargando} onClick={cobrar}>
+            <button
+              type="button"
+              className="posBtnCobrar"
+              disabled={cargando}
+              onClick={cobrar}
+              title={cargando ? 'Registrando la venta...' : 'Cobrar y emitir comprobante'}
+            >
               {cargando ? 'Cobrando...' : 'COBRAR [F12]'}
             </button>
           </div>
         </aside>
       </div>
+
+      {ventaEmitida && (
+        <ComprobanteVentaModal venta={ventaEmitida} onClose={cerrarComprobante} />
+      )}
     </div>
   );
 }
