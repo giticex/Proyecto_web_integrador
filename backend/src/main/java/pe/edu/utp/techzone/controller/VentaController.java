@@ -24,8 +24,13 @@ import java.util.List;
 public class VentaController {
     private final VentaService ventaService;
 
+    /**
+     * Registrar venta: solo VENDEDOR (operacion de caja) y CLIENTE (compra
+     * desde el catalogo web). ADMIN / SUPER_ADMIN quedan fuera por segregacion
+     * de funciones y trazabilidad de caja (403).
+     */
     @PostMapping
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAnyRole('VENDEDOR', 'CLIENTE')")
     public VentaDTO registrar(@Valid @RequestBody RegistrarVentaRequest request) {
         return ventaService.registrar(request);
     }
@@ -37,9 +42,9 @@ public class VentaController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN','VENDEDOR')")
-    public List<VentaDTO> listarTodas() {
-        return ventaService.listarTodas();
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN','VENDEDOR')")
+    public List<VentaDTO> listarTodas(@AuthenticationPrincipal UsuarioAutenticado usuario) {
+        return ventaService.listarSegunUsuario(usuario);
     }
 
     @GetMapping("/cliente/{idCliente}")

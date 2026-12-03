@@ -21,13 +21,13 @@ public class VendedorController {
     private final VendedorService vendedorService;
 
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
     public List<VendedorDTO> listar() {
         return vendedorService.listar();
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
     public VendedorDTO crear(@Valid @RequestBody CrearVendedorRequest request) {
         return vendedorService.crear(request);
     }
