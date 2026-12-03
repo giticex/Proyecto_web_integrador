@@ -1,3 +1,4 @@
+import { recordAdminHistory } from '../../utils/adminHistory';
 import { useEffect, useState } from 'react';
 import { KeyRound, Mail, Phone, UserPlus } from 'lucide-react';
 import { vendedorService } from '../../services/api';
@@ -13,7 +14,8 @@ const FORM_VACIO = {
   contrasena: ''
 };
 
-export default function Usuarios() {
+export default function Usuarios({ onChange } = {}) {
+  const [busqueda, setBusqueda] = useState('');
   const [usuarios, setUsuarios] = useState([]);
   const [form, setForm] = useState(FORM_VACIO);
   const [mensaje, setMensaje] = useState('');
@@ -52,6 +54,8 @@ export default function Usuarios() {
         telefono: form.telefono || null
       };
       await vendedorService.crear(payload);
+      if (!recordAdminHistory({modulo:'Usuarios',accion:'Creación',entidad:payload.usuario,detalle:'Cuenta con rol VENDEDOR'})) setError('Cuenta creada; no se pudo guardar el historial local.');
+      onChange?.();
       setMensaje(`Usuario "${form.usuario}" creado correctamente.`);
       setForm(FORM_VACIO);
       cargar();
@@ -117,7 +121,8 @@ export default function Usuarios() {
         </div>
 
         <div className="tzCard">
-          <h3 className="tzCardTitle"><KeyRound size={18} /> Usuarios del sistema</h3>
+          <h3 className="tzCardTitle"><KeyRound size={18} /> Vendedores del sistema</h3>
+          <div className="tzField"><label>Buscar vendedor</label><input value={busqueda} onChange={e=>setBusqueda(e.target.value)} placeholder="Usuario, nombre o correo"/></div>
           {cargando ? (
             <div className="tzEmpty">Cargando usuarios...</div>
           ) : usuarios.length === 0 ? (
@@ -134,7 +139,7 @@ export default function Usuarios() {
                 </tr>
               </thead>
               <tbody>
-                {usuarios.map((u) => (
+                {usuarios.filter(u=>`${u.usuario} ${u.nombre} ${u.apellido} ${u.correo}`.toLowerCase().includes(busqueda.toLowerCase())).map((u) => (
                   <tr key={u.idUsuario || u.usuario}>
                     <td><strong>{u.usuario}</strong></td>
                     <td>{u.nombre} {u.apellido}</td>

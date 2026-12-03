@@ -151,6 +151,8 @@ public class VentaService {
                 .idVenta(venta.getIdVenta())
                 .idCliente(venta.getCliente().getIdCliente())
                 .cliente(venta.getCliente().getNombre() + " " + venta.getCliente().getApellido())
+                .vendedor(venta.getPersona().getNombre() + " " + venta.getPersona().getApellido())
+                .usuarioVendedor(venta.getPersona().getUsuario())
                 .tipoDocumento(venta.getTipoDocumento().getNombre())
                 .numeroDocumento(venta.getNumeroDocumento())
                 .numeroDocumentoCliente(venta.getNumeroDocumentoCliente())

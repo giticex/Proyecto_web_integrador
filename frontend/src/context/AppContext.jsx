@@ -1,3 +1,4 @@
+import { authService } from '../services/api';
 import { createContext, useContext, useMemo, useState } from 'react';
 
 const AppContext = createContext(null);
@@ -24,7 +25,8 @@ export function AppProvider({ children }) {
     }
   }
 
-  function cerrarSesion() {
+  async function cerrarSesion() {
+    try { await authService.logout(); } catch { /* limpiar también si el servidor no está disponible */ }
     setSesion(null);
     setCarrito([]);
     localStorage.removeItem('sesion');

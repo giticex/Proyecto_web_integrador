@@ -28,6 +28,7 @@ DROP TABLE IF EXISTS cliente;
 DROP TABLE IF EXISTS producto;
 DROP TABLE IF EXISTS medio_pago;
 DROP TABLE IF EXISTS tipo_documento;
+DROP TABLE IF EXISTS parametro;
 
 -- ============================================================================
 --  ESTRUCTURA
@@ -69,7 +70,7 @@ CREATE TABLE usuario (
     id_usuario INT          NOT NULL AUTO_INCREMENT,
     usuario    VARCHAR(50)  NOT NULL,
     contrasena VARCHAR(255) NOT NULL,
-    rol        VARCHAR(20)  NOT NULL DEFAULT 'CLIENTE',
+    rol        VARCHAR(20)  NOT NULL DEFAULT 'VENDEDOR',
     id_persona VARCHAR(25)  NOT NULL,
     PRIMARY KEY (id_usuario),
     KEY idx_usuario_id_persona (id_persona),
@@ -190,21 +191,21 @@ INSERT INTO persona VALUES
 ('PERADM', 'Administrador', 'General', '1995-01-01', 'admin@softplex.com', '999999999', 'admin');
 
 INSERT INTO usuario (usuario, contrasena, rol, id_persona) VALUES
-('luisg', '123456', 'CLIENTE', 'PER001'),
-('anat', '123456', 'CLIENTE', 'PER002'),
-('carlosr', '123456', 'CLIENTE', 'PER003'),
-('mariaf', '123456', 'CLIENTE', 'PER004'),
-('pedroc', '123456', 'CLIENTE', 'PER005'),
-('luciam', '123456', 'CLIENTE', 'PER006'),
-('jorgep', '123456', 'CLIENTE', 'PER007'),
-('rosav', '123456', 'CLIENTE', 'PER008'),
-('miguels', '123456', 'CLIENTE', 'PER009'),
-('dianaq', '123456', 'CLIENTE', 'PER010'),
-('joser', '123456', 'CLIENTE', 'PER011'),
-('elenac', '123456', 'CLIENTE', 'PER012'),
-('rauln', '123456', 'CLIENTE', 'PER013'),
-('sofiah', '123456', 'CLIENTE', 'PER014'),
-('fernandol', '123456', 'CLIENTE', 'PER015'),
+('luisg', '123456', 'VENDEDOR', 'PER001'),
+('anat', '123456', 'VENDEDOR', 'PER002'),
+('carlosr', '123456', 'VENDEDOR', 'PER003'),
+('mariaf', '123456', 'VENDEDOR', 'PER004'),
+('pedroc', '123456', 'VENDEDOR', 'PER005'),
+('luciam', '123456', 'VENDEDOR', 'PER006'),
+('jorgep', '123456', 'VENDEDOR', 'PER007'),
+('rosav', '123456', 'VENDEDOR', 'PER008'),
+('miguels', '123456', 'VENDEDOR', 'PER009'),
+('dianaq', '123456', 'VENDEDOR', 'PER010'),
+('joser', '123456', 'VENDEDOR', 'PER011'),
+('elenac', '123456', 'VENDEDOR', 'PER012'),
+('rauln', '123456', 'VENDEDOR', 'PER013'),
+('sofiah', '123456', 'VENDEDOR', 'PER014'),
+('fernandol', '123456', 'VENDEDOR', 'PER015'),
 ('admin', '123456', 'ADMIN', 'PERADM');
 
 INSERT INTO cliente VALUES

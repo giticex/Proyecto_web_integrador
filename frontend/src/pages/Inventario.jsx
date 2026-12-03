@@ -1,3 +1,4 @@
+import { recordAdminHistory } from '../utils/adminHistory';
 import { useEffect, useMemo, useState } from 'react';
 import { AlertCircle, AlertTriangle, Boxes, Edit2, PackagePlus, Plus, Search, Trash2, X } from 'lucide-react';
 import { productoService } from '../services/api';
@@ -5,7 +6,7 @@ import { formatoMoneda } from '../utils/format';
 import Alerta from '../components/Alerta';
 import { obtenerImagenProducto } from '../utils/productImages';
 
-export default function Inventario() {
+export default function Inventario({ onChange } = {}) {
   const [productos, setProductos] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [mensaje, setMensaje] = useState('');
@@ -124,15 +125,20 @@ export default function Inventario() {
       };
 
       if (modoEdicion) {
+        const anterior = productos.find(p => p.idProducto === payload.idProducto);
         await productoService.actualizar(payload.idProducto, payload);
+        const detalle = ['nombre','categoria','stock','precio'].filter(k => String(anterior?.[k]) !== String(payload[k])).map(k => `${k}: ${anterior?.[k] ?? '—'} → ${payload[k]}`).join(' | ');
+        if (!recordAdminHistory({modulo:'Inventario',accion:'Edición',entidad:payload.nombre,detalle:detalle || 'Sin cambios de valores'})) setMensaje('Producto guardado; no se pudo guardar el historial local.');
         setExito(`Producto "${payload.nombre}" actualizado correctamente.`);
       } else {
         await productoService.crear(payload);
+        if (!recordAdminHistory({modulo:'Inventario',accion:'Creación',entidad:payload.nombre,detalle:`Stock: ${payload.stock} | Precio: ${payload.precio} | Categoría: ${payload.categoria}`})) setMensaje('Producto guardado; no se pudo guardar el historial local.');
         setExito(`Producto "${payload.nombre}" creado exitosamente.`);
       }
 
       setModalAbierto(false);
       cargarProductos();
+      onChange?.();
     } catch (err) {
       setMensaje(err.message || 'Error al guardar producto.');
     } finally {
@@ -144,8 +150,10 @@ export default function Inventario() {
     if (!window.confirm(`¿Estás seguro de eliminar el producto "${nombre}"?`)) return;
     try {
       await productoService.eliminar(id);
+      if (!recordAdminHistory({modulo:'Inventario',accion:'Eliminación',entidad:nombre,detalle:`ID: ${id}`})) setMensaje('Producto eliminado; no se pudo guardar el historial local.');
       setExito(`Producto "${nombre}" eliminado.`);
       cargarProductos();
+      onChange?.();
     } catch (err) {
       setMensaje(err.message || 'Error al eliminar producto.');
     }

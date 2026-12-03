@@ -17,6 +17,8 @@ public class VentaDTO {
     private String idVenta;
     private String idCliente;
     private String cliente;
+    private String vendedor;
+    private String usuarioVendedor;
     private String tipoDocumento;
     private String numeroDocumento;
     private String numeroDocumentoCliente;
