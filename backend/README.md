@@ -57,9 +57,9 @@ Incluye `JwtServiceTest`, `AuthServiceTest` y `PasswordServiceTest`.
 - `GET /api/auth/me` devuelve los datos del usuario autenticado.
 - `VentaService` obtiene el vendedor desde el JWT, no desde una constante.
 
-Filtros legados eliminados: `AccesoJsfFilter`, `VendedorApiAuthFilter` y
-`VendedorAuthFilter`. Las vistas JSF conservan su propio login de sesión y
-quedan fuera de la API REST.
+El backend es exclusivamente REST: los `bean/`, `*Servlet.java` y `webapp/`
+legados de JSF fueron eliminados junto con la dependencia `joinfaces`. El
+frontend React es el único cliente de la API.
 
 ## 6. Endpoints
 
@@ -90,6 +90,21 @@ GET    /api/vendedores                (ADMIN)
 POST   /api/vendedores                (ADMIN)
 GET    /api/catalogos/tipos-documento
 GET    /api/catalogos/medios-pago
+
+POST   /api/cajas/abrir               (VENDEDOR, ADMIN)
+POST   /api/cajas/{id}/cerrar         (VENDEDOR, ADMIN)
+GET    /api/cajas/activa              (VENDEDOR, ADMIN)
+GET    /api/cajas                     (ADMIN)
+GET    /api/cajas/{id}                (VENDEDOR, ADMIN)
+
+POST   /api/devoluciones              (VENDEDOR, ADMIN)
+GET    /api/devoluciones              (ADMIN)
+GET    /api/devoluciones/venta/{id}   (VENDEDOR, ADMIN)
+GET    /api/devoluciones/{id}         (VENDEDOR, ADMIN)
+
+GET    /api/notas-credito             (ADMIN)
+GET    /api/notas-credito/venta/{id}  (VENDEDOR, ADMIN)
+GET    /api/notas-credito/{id}        (autenticado)
 ```
 
 ## 7. Docker

@@ -12,17 +12,18 @@ datos MySQL y despliegue contenerizado con Docker.
 | Seguridad | JWT (jjwt 0.12.6), BCrypt, `@PreAuthorize` por rol, blacklist de tokens |
 | Frontend | React 19, Vite 8, React Router DOM, Lucide Icons |
 | Base de datos | MySQL 8.0 (H2 opcional para pruebas) |
-| Pruebas | JUnit 5, Mockito, Spring Boot Test |
+| Pruebas | JUnit 5, Mockito, MockMvc (`@SpringBootTest` + H2), Spring Boot Test |
 | DevOps | Docker multi-stage, Docker Compose, Nginx |
-| Documentación | Markdown + colección Postman |
+| Documentación | Markdown + OpenAPI 3 / Swagger UI + colección Postman |
 
 ## 2. Arquitectura
 
 ```text
 Proyecto_web_integrador/
-├── backend/                  API REST Spring Boot + vistas JSF legadas
+├── .github/workflows/ci.yml   CI: mvn verify + npm build + docker build
+├── backend/                  API REST Spring Boot (solo REST, sin JSF)
 │   ├── src/main/java/...     controller / service / repository / entity / security
-│   ├── src/test/java/...     pruebas JUnit + Mockito
+│   ├── src/test/java/...     pruebas unitarias e integracion MockMvc
 │   └── Dockerfile            build Maven + runtime JRE 24
 ├── frontend/                 SPA React + Vite
 │   ├── src/routes/           ProtectedRoute y mapa de rutas
@@ -53,7 +54,7 @@ Flujo de autenticación:
 | Rol | Usuario | Contraseña | Pantalla inicial |
 | --- | --- | --- | --- |
 | ADMIN | `admin` | `123456` | `/dashboard` |
-| VENDEDOR | `vendedor` | `123456` | `/pos` (o `/apertura` si no hay caja) |
+| VENDEDOR | `vendedor` | `123456` | `/apertura` (continúa al POS si ya hay caja abierta) |
 | CLIENTE | `CLI001` | `123456` | `/productos` |
 
 > El usuario `vendedor` se crea al ejecutar `database/script_mysql.sql`. En una
@@ -80,6 +81,13 @@ Flujo de autenticación:
 | GET | `/api/vendedores` | ADMIN | Lista vendedores |
 | POST | `/api/vendedores` | ADMIN | Crea vendedor |
 | GET | `/api/catalogos/*` | Autenticado | Tipos de documento y medios de pago |
+| POST | `/api/cajas/abrir` | VENDEDOR, ADMIN | Apertura de caja con fondo inicial |
+| POST | `/api/cajas/{id}/cerrar` | VENDEDOR, ADMIN | Cierre con arqueo y diferencia |
+| GET | `/api/cajas/activa` | VENDEDOR, ADMIN | Caja abierta del usuario |
+| GET | `/api/cajas` | ADMIN | Auditoría de todos los turnos |
+| POST | `/api/devoluciones` | VENDEDOR, ADMIN | Devolución + stock + nota de crédito |
+| GET | `/api/devoluciones` | ADMIN | Auditoría de devoluciones |
+| GET | `/api/notas-credito` | ADMIN | Notas de crédito emitidas |
 
 La tabla cruzada completa está en
 [`docs/endpoints-vs-pantallas.md`](docs/endpoints-vs-pantallas.md).
@@ -113,8 +121,12 @@ hay permisos.
 ### 6.1 Base de datos
 
 Ejecutar `database/script_mysql.sql` completo en MySQL Workbench, DBeaver o
-phpMyAdmin. Crea la base `proyecto`, tablas, datos de demo y la vista
-`historial_compras`.
+phpMyAdmin. Crea la base `proyecto`, tablas (incluidas `caja`,
+`movimiento_caja`, `devolucion`, `devolucion_item` y `nota_credito`), datos de
+demo y la vista `historial_compras`.
+
+> Si la base ya existía sin los módulos de caja, ejecutar una sola vez
+> `database/migration_caja_devoluciones.sql`.
 
 ### 6.2 Backend
 
@@ -142,6 +154,26 @@ npm run dev
 
 SPA: `http://localhost:5173`
 
+### 6.4 Swagger UI / OpenAPI (criterio 6.1)
+
+Con el backend en marcha la documentación interactiva queda disponible sin
+autenticación:
+
+| Recurso | URL |
+| --- | --- |
+| Swagger UI | `http://localhost:8080/swagger-ui/index.html` |
+| OpenAPI JSON | `http://localhost:8080/v3/api-docs` |
+| OpenAPI YAML | `http://localhost:8080/v3/api-docs.yaml` |
+
+Pasos para probar endpoints protegidos desde Swagger:
+
+1. Ejecutar `POST /api/auth/login` con `{"idCliente":"admin","password":"123456"}`.
+2. Copiar el valor de `token` de la respuesta.
+3. Pulsar **Authorize** (candado) y pegar el token (sin el prefijo `Bearer`).
+4. Ejecutar cualquier endpoint; Swagger agrega el header `Authorization`.
+
+En producción la URL es `https://<URL_BACKEND>/swagger-ui/index.html`.
+
 ## 7. Ejecución con Docker
 
 ```bash
@@ -162,30 +194,79 @@ script SQL se monta como inicialización de MySQL (`docker-entrypoint-initdb.d`)
 
 ```bash
 cd backend
-mvn test
+mvn test      # unitarias + integracion
+mvn verify    # empaqueta el WAR y valida todo el ciclo
 ```
 
-Pruebas incluidas:
+Pruebas unitarias (Mockito, sin contexto Spring):
 
 - `JwtServiceTest`: emisión, validación, tipo de token y revocación.
 - `TokenBlacklistServiceTest` (incluida en JwtServiceTest): expiración de entradas.
 - `AuthServiceTest`: login de empleado y credenciales inválidas con Mockito.
 - `PasswordServiceTest`: BCrypt y compatibilidad con contraseñas planas.
 
+Pruebas de integración end-to-end (`TechZoneApiIntegrationTest`):
+
+- `@SpringBootTest` + `@AutoConfigureMockMvc` + perfil `h2`, con rollback por prueba.
+- Login `POST /api/auth/login`, validación del JWT en `/api/auth/me` (200, 401 sin token, 401 con token inválido).
+- CRUD de productos: listado, alta, consulta, actualización, baja y 404 posterior.
+- Apertura de caja → venta en efectivo → devolución con nota de crédito → stock repuesto → cierre de caja con diferencia 0 → segundo cierre devuelve **409**.
+- Seguridad por rol: un `CLIENTE` recibe **403** en `/api/cajas/abrir`, `/api/devoluciones`, `/api/cajas` y `POST /api/productos`.
+
 Matriz manual de casos de prueba:
 [`docs/matriz-casos-prueba.md`](docs/matriz-casos-prueba.md).
 
-## 9. Despliegue
+## 9. CI/CD y despliegue
 
-El proyecto incluye `render.yaml`, `vercel.json` y Dockerfiles listos para
-Railway/Render. La guía paso a paso está en
-[`docs/despliegue.md`](docs/despliegue.md).
+### 9.1 Pipeline (GitHub Actions)
 
-> Las URLs públicas deben configurarse al conectar la cuenta del proveedor; no
-> se incluyen credenciales en el repositorio.
+`.github/workflows/ci.yml` se ejecuta en cada `push` y `pull_request`:
+
+| Job | Comando | Resultado |
+| --- | --- | --- |
+| `backend` | `mvn -B verify` (JDK 24) | compila, corre unitarias + integración H2 y sube `surefire-reports` |
+| `frontend` | `npm ci && npm run build` (Node 24) | publica el artefacto `frontend-dist` |
+| `docker` | `docker build` de backend y frontend | valida los Dockerfile en cada push |
+
+### 9.2 URLs públicas de producción
+
+> Completar al desplegar. No se versionan credenciales.
+
+| Servicio | URL pública | Estado |
+| --- | --- | --- |
+| Backend (API) | `https://<PEGAR_URL_BACKEND>` | pendiente |
+| Swagger UI | `https://<PEGAR_URL_BACKEND>/swagger-ui/index.html` | pendiente |
+| Frontend (SPA) | `https://<PEGAR_URL_FRONTEND>` | pendiente |
+| Repositorio | https://github.com/giticex/Proyecto_web_integrador | activo |
+
+### 9.3 Variables de entorno
+
+| Variable | Servicio | Ejemplo / nota |
+| --- | --- | --- |
+| `DB_URL` | backend | `jdbc:mysql://host:3306/proyecto?useSSL=true&serverTimezone=UTC` |
+| `DB_USERNAME` | backend | usuario MySQL de producción |
+| `DB_PASSWORD` | backend | contraseña MySQL (secreto) |
+| `JWT_SECRET` | backend | mínimo 32 caracteres (Render lo genera) |
+| `APP_CORS_ALLOWED_ORIGIN` | backend | URL exacta del frontend, sin `/` final |
+| `PORT` | backend | Render lo inyecta; `application.properties` usa `${PORT:8080}` |
+| `VITE_API_URL` | frontend | `https://<URL_BACKEND>/api` |
+| `SPRING_PROFILES_ACTIVE` | backend | `mysql` |
+
+### 9.4 Render (`render.yaml`)
+
+- `techzone-api`: runtime Docker (`backend/Dockerfile`), health check en `/v3/api-docs`, perfil `mysql`.
+- `techzone-web`: sitio estático con `npm ci && npm run build`, rewrite SPA `/* → /index.html` para evitar 404 al refrescar rutas.
+
+### 9.5 Vercel (`frontend/vercel.json`)
+
+- `framework: vite`, `outputDirectory: dist`, `installCommand: npm ci`.
+- Rewrite SPA que excluye `/assets/**` (los archivos con hash se sirven directo) y cabeceras de caché/seguridad.
+
+La guía paso a paso completa está en [`docs/despliegue.md`](docs/despliegue.md).
 
 ## 10. Documentación
 
+- [Swagger UI](http://localhost:8080/swagger-ui/index.html) · [OpenAPI JSON](http://localhost:8080/v3/api-docs)
 - [Matriz de casos de prueba](docs/matriz-casos-prueba.md)
 - [Endpoints vs pantallas](docs/endpoints-vs-pantallas.md)
 - [Guía de despliegue](docs/despliegue.md)

@@ -407,6 +407,68 @@ table button:hover,
   grid-template-columns: 1.4fr 190px 190px 130px;
 }
 
+/* Filtros con acciones en la misma fila (Historial / Consultar Comprobantes). */
+.filtrosUnificados {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) 170px 170px minmax(230px, auto);
+  gap: 12px;
+  align-items: center;
+}
+
+.filtrosUnificados .inputIcono,
+.filtrosUnificados input,
+.filtrosUnificados .btnSecundario {
+  height: 46px;
+  margin: 0;
+}
+
+.filtrosUnificados .btnSecundario {
+  padding: 0 14px;
+  white-space: nowrap;
+}
+
+.filtrosAcciones {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.filtrosAcciones .btnSecundario {
+  flex: 1 1 auto;
+}
+
+@media (max-width: 1100px) {
+  .filtrosUnificados {
+    grid-template-columns: minmax(0, 1fr) 1fr 1fr;
+  }
+
+  .filtrosUnificados .filtrosAcciones {
+    grid-column: 1 / -1;
+  }
+
+  .filtrosAcciones .btnSecundario {
+    flex: 0 0 auto;
+  }
+}
+
+@media (max-width: 720px) {
+  .filtrosUnificados {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* KPIs del cliente: 3 tarjetas limpias. */
+.resumenCliente {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 900px) {
+  .resumenCliente {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  }
+}
+
 .productosGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
@@ -1332,6 +1394,93 @@ th {
   cursor: not-allowed;
 }
 
+/* ---- Bloqueo del POS cuando el usuario no tiene caja ABIERTA ---- */
+.posCargando {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  color: var(--tz-blue-dark);
+}
+
+.posBloqueo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 14px 18px;
+  background: #fef2f2;
+  border-bottom: 2px solid #fca5a5;
+  color: #991b1b;
+}
+
+.posBloqueoIcono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: 50%;
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.posBloqueoTexto {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.posBloqueoTexto strong {
+  font-size: 0.98rem;
+  letter-spacing: 0.2px;
+}
+
+.posBloqueoTexto span {
+  font-size: 0.82rem;
+  color: #b91c1c;
+  opacity: 0.9;
+}
+
+.posBtnApertura {
+  padding: 11px 18px;
+  border: none;
+  border-radius: 10px;
+  background: var(--tz-blue-accent);
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.88rem;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
+}
+
+.posBtnApertura:hover {
+  background: var(--tz-blue-main);
+}
+
+/* Atenua la operacion mientras la caja esta cerrada, pero sin bloquear los
+   clics: el boton Cobrar re-verifica la caja contra el backend al pulsarse. */
+.posBodyBloqueado {
+  opacity: 0.55;
+  filter: grayscale(0.35);
+  user-select: none;
+}
+
+@media (max-width: 720px) {
+  .posBloqueo {
+    padding: 12px;
+  }
+
+  .posBtnApertura {
+    width: 100%;
+  }
+}
+
 @media (max-width: 1100px) {
   .posShell {
     height: auto;
@@ -1556,22 +1705,109 @@ th {
 
 .tzGrid2 {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 18px;
   align-items: start;
+}
+
+/* Gestion de Usuarios: formulario a la izquierda, tabla ancha a la derecha. */
+/* Gestion de Usuarios: una sola columna para que la tabla quede siempre
+   dentro del borde de la tarjeta. */
+.tzUsuariosGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+  align-items: start;
+  min-width: 0;
+}
+
+.tzUsuariosGrid > .tzCard,
+.tzGrid2 > .tzCard {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+@media (max-width: 1100px) {
+  .tzUsuariosGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Scroll horizontal contenido: la tabla nunca desborda la tarjeta. */
+.tzTablaScrollX {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 10px;
+}
+
+.tzTablaScrollX .tzTable {
+  width: 100%;
+  min-width: 0;
+  table-layout: auto;
+}
+
+/* Tabla compacta para listados con muchas columnas. */
+.tzTableCompacta {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.tzTableCompacta th,
+.tzTableCompacta td {
+  padding: 0.5rem 0.6rem;
+  font-size: 0.8rem;
+  vertical-align: middle;
+}
+
+.tzTableCompacta th {
+  font-size: 0.7rem;
+  letter-spacing: 0.4px;
+  white-space: normal;
+  line-height: 1.25;
+}
+
+.tzTableCompacta td {
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.tzTableCompacta td:first-child {
+  white-space: nowrap;
+}
+
+.tzTableCompacta .tzPill {
+  font-size: 0.68rem;
+  padding: 3px 8px;
+}
+
+.tzCard form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
 }
 
 .tzField {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 6px;
   margin-bottom: 14px;
+  text-align: left;
 }
 
 .tzField > label {
   display: flex;
+  flex-direction: row;
   align-items: center;
-  gap: 6px;
+  justify-content: flex-start;
+  text-align: left;
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.6px;
@@ -1581,6 +1817,19 @@ th {
 
 .tzCard .tzField > label {
   color: #475569;
+  text-align: left;
+  justify-content: flex-start;
+}
+
+/* Formularios dentro de tarjetas blancas: siempre alineados a la izquierda. */
+.tzCard form label,
+.tzCard .tzField > label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+  width: 100%;
 }
 
 .tzField input,
@@ -1881,6 +2130,519 @@ th {
   border-radius: 8px;
   border: 1px solid #cbd5e1;
 }
+
+/* ---- Pestanas (Consultar Comprobantes) ---- */
+.tzTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0 4px;
+}
+
+.tzTab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 12px 12px 0 0;
+  border: 1px solid #cbd5e1;
+  border-bottom: none;
+  background: #eef2f7;
+  color: #334155;
+  font-weight: 700;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.tzTab:hover {
+  background: #e2e8f0;
+}
+
+.tzTab.activo {
+  background: #fff;
+  color: var(--tz-blue-main);
+  box-shadow: 0 2px 0 0 var(--tz-blue-accent) inset;
+}
+
+.tzTabBadge {
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--tz-blue-main);
+  color: #fff;
+  font-size: 0.72rem;
+  text-align: center;
+}
+
+.tzTab:not(.activo) .tzTabBadge {
+  background: #94a3b8;
+}
+
+/* ---- Modal / tarjeta de Nota de Credito ---- */
+.tzNotaModal {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 32px 16px;
+  overflow-y: auto;
+  background: rgba(15, 23, 42, 0.62);
+  backdrop-filter: blur(2px);
+}
+
+.tzNotaCard {
+  position: relative;
+  width: min(760px, 100%);
+  background: #fff;
+  border-radius: 18px;
+  border: 1px solid #d1d5db;
+  padding: 26px 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
+}
+
+.tzNotaCerrar {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  cursor: pointer;
+}
+
+.tzNotaCerrar:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.tzNotaHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  border-bottom: 2px solid var(--tz-blue-dark);
+  padding-bottom: 12px;
+}
+
+.tzNotaHead h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 2px;
+  font-size: 1.15rem;
+  letter-spacing: 1px;
+  color: var(--tz-blue-dark);
+}
+
+.tzNotaSerie {
+  margin: 0;
+  font-weight: 800;
+  font-size: 1.05rem;
+  color: var(--tz-blue-accent);
+  letter-spacing: 0.5px;
+}
+
+.tzNotaEstado {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.tzNotaDatos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 18px;
+}
+
+.tzNotaTabla {
+  margin-top: 4px;
+}
+
+.tzNotaTotal {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: #ecfdf5;
+  border: 1px solid #86efac;
+}
+
+.tzNotaTotal span {
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #166534;
+  font-size: 0.85rem;
+}
+
+.tzNotaTotal strong {
+  font-size: 1.6rem;
+  color: #15803d;
+}
+
+@media (max-width: 640px) {
+  .tzNotaModal {
+    padding: 12px 8px;
+  }
+
+  .tzNotaCard {
+    padding: 18px 14px;
+  }
+
+  .tzNotaDatos {
+    grid-template-columns: 1fr;
+  }
+
+  .tzNotaHead {
+    flex-direction: column;
+  }
+
+  .tzNotaEstado {
+    align-items: flex-start;
+  }
+}
+
+/* Al imprimir solo se muestra la nota de credito abierta en el modal. */
+@media print {
+  body:has(.tzNotaModal) > *:not(.tzNotaModal) {
+    display: none !important;
+  }
+
+  body:has(.tzNotaModal) .tzNotaModal {
+    position: static;
+    display: block;
+    padding: 0;
+    overflow: visible;
+    background: none;
+    backdrop-filter: none;
+  }
+
+  body:has(.tzNotaModal) .tzNotaCerrar,
+  body:has(.tzNotaModal) .tzBtnRow,
+  body:has(.tzNotaModal) .tzNotaHint {
+    display: none !important;
+  }
+
+  body:has(.tzNotaModal) .tzNotaCard {
+    width: 100%;
+    max-width: 100%;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+
+  body:has(.tzNotaModal) .tzDocDatos {
+    background: #fff;
+  }
+}
+
+/* ---- Modal de Boleta / Factura (Consultar Comprobantes) ---- */
+.tzDocModal {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 28px 16px;
+  overflow-y: auto;
+  background: rgba(15, 23, 42, 0.62);
+  backdrop-filter: blur(2px);
+}
+
+.tzDocCard {
+  position: relative;
+  width: min(820px, 100%);
+  background: #fff;
+  border-radius: 16px;
+  border: 1px solid #d1d5db;
+  padding: 26px 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
+}
+
+.tzDocHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 18px;
+  border-bottom: 2px solid var(--tz-blue-dark);
+  padding-bottom: 12px;
+}
+
+.tzDocEmisor {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.tzDocLogo {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+}
+
+.tzDocEmisor strong {
+  display: block;
+  font-size: 1.15rem;
+  color: var(--tz-blue-dark);
+  letter-spacing: 1px;
+}
+
+.tzDocEmisor span,
+.tzDocEmisor small {
+  display: block;
+  font-size: 0.76rem;
+  color: #475569;
+}
+
+.tzDocCaja {
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 230px;
+  padding: 10px 14px;
+  border: 2px solid var(--tz-blue-main);
+  border-radius: 10px;
+  color: var(--tz-blue-dark);
+}
+
+.tzDocRuc {
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+
+.tzDocTipo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 0.82rem;
+  color: var(--tz-blue-accent);
+}
+
+.tzDocNumero {
+  font-size: 1rem;
+  letter-spacing: 0.5px;
+}
+
+.tzDocCaja small {
+  font-size: 0.7rem;
+  color: #64748b;
+}
+
+.tzDocDatos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 14px;
+  padding: 12px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.tzDocDatos > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tzDocDatos span {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: #64748b;
+  font-weight: 700;
+}
+
+.tzDocDatos strong {
+  font-size: 0.85rem;
+  color: #0f172a;
+  word-break: break-word;
+}
+
+.tzDocTabla th {
+  font-size: 0.72rem;
+}
+
+.tzDocTabla td {
+  font-size: 0.83rem;
+}
+
+.tzDocNum {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tzDocPie {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.tzDocLetras {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 380px;
+}
+
+.tzDocLetras span {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #64748b;
+  letter-spacing: 1px;
+}
+
+.tzDocLetras strong {
+  font-size: 0.78rem;
+  color: #0f172a;
+  line-height: 1.35;
+}
+
+.tzDocLetras small {
+  font-size: 0.72rem;
+  color: #64748b;
+}
+
+.tzDocTotales {
+  min-width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tzDocTotales > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 0.84rem;
+  color: #334155;
+  padding: 4px 0;
+}
+
+.tzDocTotal {
+  border-top: 2px solid var(--tz-blue-dark);
+  margin-top: 4px;
+  padding-top: 8px !important;
+  font-weight: 800;
+  color: var(--tz-blue-dark) !important;
+}
+
+.tzDocTotal strong {
+  font-size: 1.15rem;
+}
+
+@media (max-width: 720px) {
+  .tzDocModal {
+    padding: 12px 8px;
+  }
+
+  .tzDocCard {
+    padding: 18px 14px;
+  }
+
+  .tzDocHead {
+    flex-direction: column;
+  }
+
+  .tzDocCaja {
+    text-align: left;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .tzDocTipo {
+    justify-content: flex-start;
+  }
+
+  .tzDocDatos {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .tzDocTotales {
+    min-width: 0;
+    width: 100%;
+  }
+}
+
+/* Impresion: solo el comprobante de venta abierto. */
+@media print {
+  body:has(.tzDocModal) > *:not(.tzDocModal) {
+    display: none !important;
+  }
+
+  body:has(.tzDocModal) .tzDocModal {
+    position: static;
+    display: block;
+    padding: 0;
+    overflow: visible;
+    background: none;
+    backdrop-filter: none;
+  }
+
+  body:has(.tzDocModal) .tzNotaCerrar,
+  body:has(.tzDocModal) .tzBtnRow,
+  body:has(.tzDocModal) .tzNotaHint {
+    display: none !important;
+  }
+
+  body:has(.tzDocModal) .tzDocCard {
+    width: 100%;
+    max-width: 100%;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+
+  body:has(.tzDocModal) .tzDocDatos {
+    background: #fff;
+  }
+}
+
+/* Indicador de carga para acciones asincronas contra la API. */
+.spin {
+  animation: tzSpin 0.9s linear infinite;
+}
+
+@keyframes tzSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.tzBtn:disabled,
+.tzBtnGreen:disabled,
+.tzBtnPrimary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  filter: grayscale(0.25);
+}
+
 
 .tzSelectInline {
   padding: 7px 8px;
