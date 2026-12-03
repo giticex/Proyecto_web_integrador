@@ -49,9 +49,13 @@ public class SecurityConfig {
                                 "/api/auth/login",
                                 "/api/auth/refresh",
                                 "/api/clientes/registro",
-                                "/api/clientes/login").permitAll()
+                                "/api/clientes/login",
+                                "/v3/api-docs/**",
+                                "/swagger-ui/**",
+                                "/swagger-ui.html").permitAll()
                         .requestMatchers("/api/**").authenticated()
-                        // Vistas JSF y servlets legados conservan su propio control de sesion.
+                        // La API REST es el unico canal de negocio; el frontend
+                        // React se sirve como aplicacion estatica independiente.
                         .anyRequest().permitAll())
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(authenticationEntryPoint())
