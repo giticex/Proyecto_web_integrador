@@ -1,7 +1,11 @@
+INSERT INTO parametro (id_parametro, valor, descripcion) VALUES
+('IGV_PORCENTAJE', '18.00', 'Impuesto General a las Ventas (IGV) en porcentaje, Peru'),
+('RUC_EMISOR', '20512345678', 'RUC del emisor para los comprobantes'),
+('MONEDA', 'PEN', 'Codigo de moneda ISO 4217');
+
 INSERT INTO tipo_documento VALUES
 ('TD001', 'Boleta'),
 ('TD002', 'Factura');
-
 INSERT INTO medio_pago VALUES
 ('MP001', 'Efectivo'),
 ('MP002', 'Tarjeta de crédito'),
@@ -35,7 +39,8 @@ INSERT INTO persona VALUES
 ('PER013', 'Raúl', 'Navarro', '1996-03-29', 'raul@gmail.com', '987654333', 'rauln'),
 ('PER014', 'Sofía', 'Herrera', '2001-05-19', 'sofia@gmail.com', '987654334', 'sofiah'),
 ('PER015', 'Fernando', 'Lozano', '1995-08-11', 'fernando@gmail.com', '987654335', 'fernandol'),
-('PERADM', 'Administrador', 'General', '1995-01-01', 'admin@softplex.com', '999999999', 'admin');
+('PERADM', 'Administrador', 'General', '1995-01-01', 'admin@softplex.com', '999999999', 'admin'),
+('PERVEN', 'Vendedor', 'Demo', '1998-01-01', 'vendedor@techzone.pe', '988888888', 'vendedor');
 
 INSERT INTO usuario(usuario, contrasena, rol, id_persona) VALUES
 ('luisg', '123456', 'CLIENTE', 'PER001'),
@@ -53,7 +58,8 @@ INSERT INTO usuario(usuario, contrasena, rol, id_persona) VALUES
 ('rauln', '123456', 'CLIENTE', 'PER013'),
 ('sofiah', '123456', 'CLIENTE', 'PER014'),
 ('fernandol', '123456', 'CLIENTE', 'PER015'),
-('admin', '123456', 'ADMIN', 'PERADM');
+('admin', '123456', 'ADMIN', 'PERADM'),
+('vendedor', '123456', 'VENDEDOR', 'PERVEN');
 
 INSERT INTO cliente VALUES
 ('CLI001', 'Luis', 'García', '987654321', '123456', 'luis@gmail.com'),
@@ -89,22 +95,22 @@ INSERT INTO producto VALUES
 (14, 'Silla Gamer', 10, 520.00, 'Gaming'),
 (15, 'Micrófono USB', 17, 210.00, 'Audio');
 
-INSERT INTO venta VALUES
-('VEN001', 'PER001', 'TD001', 'B001-000001', 'MP004', CURRENT_TIMESTAMP),
-('VEN002', 'PER002', 'TD002', 'F001-000002', 'MP002', CURRENT_TIMESTAMP),
-('VEN003', 'PER003', 'TD001', 'B001-000003', 'MP001', CURRENT_TIMESTAMP),
-('VEN004', 'PER004', 'TD002', 'F001-000004', 'MP006', CURRENT_TIMESTAMP),
-('VEN005', 'PER005', 'TD001', 'B001-000005', 'MP005', CURRENT_TIMESTAMP),
-('VEN006', 'PER006', 'TD002', 'F001-000006', 'MP009', CURRENT_TIMESTAMP),
-('VEN007', 'PER007', 'TD001', 'B001-000007', 'MP003', CURRENT_TIMESTAMP),
-('VEN008', 'PER008', 'TD002', 'F001-000008', 'MP010', CURRENT_TIMESTAMP),
-('VEN009', 'PER009', 'TD001', 'B001-000009', 'MP001', CURRENT_TIMESTAMP),
-('VEN010', 'PER010', 'TD002', 'F001-000010', 'MP004', CURRENT_TIMESTAMP),
-('VEN011', 'PER011', 'TD001', 'B001-000011', 'MP005', CURRENT_TIMESTAMP),
-('VEN012', 'PER012', 'TD002', 'F001-000012', 'MP006', CURRENT_TIMESTAMP),
-('VEN013', 'PER013', 'TD001', 'B001-000013', 'MP007', CURRENT_TIMESTAMP),
-('VEN014', 'PER014', 'TD002', 'F001-000014', 'MP013', CURRENT_TIMESTAMP),
-('VEN015', 'PER015', 'TD001', 'B001-000015', 'MP015', CURRENT_TIMESTAMP);
+INSERT INTO venta (id_venta, id_cliente, id_persona, id_tipo_documento, numero_documento, serie, correlativo, id_medio_pago, fecha_emision) VALUES
+('VEN001', 'CLI001', 'PER001', 'TD001', 'B001-000001', 'B001', 1, 'MP004', CURRENT_TIMESTAMP),
+('VEN002', 'CLI002', 'PER002', 'TD002', 'F001-000002', 'F001', 2, 'MP002', CURRENT_TIMESTAMP),
+('VEN003', 'CLI003', 'PER003', 'TD001', 'B001-000003', 'B001', 3, 'MP001', CURRENT_TIMESTAMP),
+('VEN004', 'CLI004', 'PER004', 'TD002', 'F001-000004', 'F001', 4, 'MP006', CURRENT_TIMESTAMP),
+('VEN005', 'CLI005', 'PER005', 'TD001', 'B001-000005', 'B001', 5, 'MP005', CURRENT_TIMESTAMP),
+('VEN006', 'CLI006', 'PER006', 'TD002', 'F001-000006', 'F001', 6, 'MP009', CURRENT_TIMESTAMP),
+('VEN007', 'CLI007', 'PER007', 'TD001', 'B001-000007', 'B001', 7, 'MP003', CURRENT_TIMESTAMP),
+('VEN008', 'CLI008', 'PER008', 'TD002', 'F001-000008', 'F001', 8, 'MP010', CURRENT_TIMESTAMP),
+('VEN009', 'CLI009', 'PER009', 'TD001', 'B001-000009', 'B001', 9, 'MP001', CURRENT_TIMESTAMP),
+('VEN010', 'CLI010', 'PER010', 'TD002', 'F001-000010', 'F001', 10, 'MP004', CURRENT_TIMESTAMP),
+('VEN011', 'CLI011', 'PER011', 'TD001', 'B001-000011', 'B001', 11, 'MP005', CURRENT_TIMESTAMP),
+('VEN012', 'CLI012', 'PER012', 'TD002', 'F001-000012', 'F001', 12, 'MP006', CURRENT_TIMESTAMP),
+('VEN013', 'CLI013', 'PER013', 'TD001', 'B001-000013', 'B001', 13, 'MP007', CURRENT_TIMESTAMP),
+('VEN014', 'CLI014', 'PER014', 'TD002', 'F001-000014', 'F001', 14, 'MP013', CURRENT_TIMESTAMP),
+('VEN015', 'CLI015', 'PER015', 'TD001', 'B001-000015', 'B001', 15, 'MP015', CURRENT_TIMESTAMP);
 
 INSERT INTO detalle_venta(id_venta, id_producto, cantidad, precio_unitario, subtotal) VALUES
 ('VEN001', 1, 1, 2500.00, 2500.00),

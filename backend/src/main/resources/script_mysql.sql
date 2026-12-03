@@ -20,6 +20,11 @@ USE proyecto;
 
 -- 2. Limpieza previa (MySQL no admite "CASCADE" en DROP TABLE ni multiples tablas)
 DROP VIEW  IF EXISTS historial_compras;
+DROP TABLE IF EXISTS nota_credito;
+DROP TABLE IF EXISTS devolucion_item;
+DROP TABLE IF EXISTS devolucion;
+DROP TABLE IF EXISTS movimiento_caja;
+DROP TABLE IF EXISTS caja;
 DROP TABLE IF EXISTS detalle_venta;
 DROP TABLE IF EXISTS venta;
 DROP TABLE IF EXISTS usuario;
@@ -106,9 +111,13 @@ CREATE TABLE venta (
     id_persona        VARCHAR(25) NOT NULL,
     id_tipo_documento VARCHAR(25) NOT NULL,
     numero_documento  VARCHAR(36) NOT NULL,
+    serie             VARCHAR(4)  NOT NULL,
+    correlativo       INT         NOT NULL,
+    numero_documento_cliente VARCHAR(15),
     id_medio_pago     VARCHAR(10) NOT NULL,
     fecha_emision     TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id_venta),
+    UNIQUE KEY uk_venta_serie_correlativo (serie, correlativo),
     KEY idx_venta_id_cliente (id_cliente),
     KEY idx_venta_id_persona (id_persona),
     KEY idx_venta_id_tipo_documento (id_tipo_documento),
@@ -139,6 +148,99 @@ CREATE TABLE detalle_venta (
         REFERENCES venta (id_venta),
     CONSTRAINT fk_detalle_producto FOREIGN KEY (id_producto)
         REFERENCES producto (id_producto)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+--  CAJA / DEVOLUCIONES / NOTAS DE CREDITO
+--  Respalda las entidades Caja, MovimientoCaja, Devolucion, DevolucionItem y
+--  NotaCredito usadas por /api/cajas, /api/devoluciones y /api/notas-credito.
+-- ----------------------------------------------------------------------------
+
+CREATE TABLE caja (
+    id_caja         BIGINT         NOT NULL AUTO_INCREMENT,
+    id_usuario      INT            NOT NULL,
+    fecha_apertura  DATETIME       NOT NULL,
+    fecha_cierre    DATETIME       NULL,
+    monto_inicial   DECIMAL(10, 2) NOT NULL,
+    monto_declarado DECIMAL(10, 2) NULL,
+    monto_esperado  DECIMAL(10, 2) NULL,
+    diferencia      DECIMAL(10, 2) NULL,
+    estado          VARCHAR(15)    NOT NULL,
+    observaciones   VARCHAR(255)   NULL,
+    PRIMARY KEY (id_caja),
+    KEY idx_caja_usuario_estado (id_usuario, estado),
+    KEY idx_caja_fecha_apertura (fecha_apertura),
+    CONSTRAINT fk_caja_usuario FOREIGN KEY (id_usuario)
+        REFERENCES usuario (id_usuario)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE movimiento_caja (
+    id_movimiento BIGINT         NOT NULL AUTO_INCREMENT,
+    id_caja       BIGINT         NOT NULL,
+    tipo          VARCHAR(10)    NOT NULL,
+    monto         DECIMAL(10, 2) NOT NULL,
+    concepto      VARCHAR(120)   NOT NULL,
+    referencia    VARCHAR(36)    NULL,
+    fecha         DATETIME       NOT NULL,
+    PRIMARY KEY (id_movimiento),
+    KEY idx_movimiento_caja (id_caja),
+    CONSTRAINT fk_movimiento_caja FOREIGN KEY (id_caja)
+        REFERENCES caja (id_caja)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE devolucion (
+    id_devolucion  BIGINT         NOT NULL AUTO_INCREMENT,
+    id_venta       VARCHAR(36)    NOT NULL,
+    id_usuario     INT            NOT NULL,
+    motivo         VARCHAR(255)   NOT NULL,
+    monto          DECIMAL(10, 2) NOT NULL,
+    fecha_registro DATETIME       NOT NULL,
+    estado         VARCHAR(15)    NOT NULL,
+    observaciones  VARCHAR(255)   NULL,
+    PRIMARY KEY (id_devolucion),
+    KEY idx_devolucion_venta (id_venta),
+    KEY idx_devolucion_fecha (fecha_registro),
+    CONSTRAINT fk_devolucion_venta FOREIGN KEY (id_venta)
+        REFERENCES venta (id_venta),
+    CONSTRAINT fk_devolucion_usuario FOREIGN KEY (id_usuario)
+        REFERENCES usuario (id_usuario)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE devolucion_item (
+    id_item         BIGINT         NOT NULL AUTO_INCREMENT,
+    id_devolucion   BIGINT         NOT NULL,
+    id_producto     INT            NOT NULL,
+    cantidad        INT            NOT NULL,
+    precio_unitario DECIMAL(10, 2) NOT NULL,
+    subtotal        DECIMAL(10, 2) NOT NULL,
+    PRIMARY KEY (id_item),
+    KEY idx_item_devolucion (id_devolucion),
+    KEY idx_item_producto (id_producto),
+    CONSTRAINT fk_item_devolucion FOREIGN KEY (id_devolucion)
+        REFERENCES devolucion (id_devolucion),
+    CONSTRAINT fk_item_producto FOREIGN KEY (id_producto)
+        REFERENCES producto (id_producto)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE nota_credito (
+    id_nota_credito BIGINT         NOT NULL AUTO_INCREMENT,
+    serie           VARCHAR(4)     NOT NULL,
+    correlativo     INT            NOT NULL,
+    numero          VARCHAR(20)    NOT NULL,
+    id_venta        VARCHAR(36)    NOT NULL,
+    id_devolucion   BIGINT         NOT NULL,
+    total           DECIMAL(10, 2) NOT NULL,
+    motivo          VARCHAR(255)   NOT NULL,
+    fecha_emision   DATETIME       NOT NULL,
+    estado          VARCHAR(15)    NOT NULL,
+    PRIMARY KEY (id_nota_credito),
+    UNIQUE KEY uk_nota_credito_numero (numero),
+    KEY idx_nota_venta (id_venta),
+    KEY idx_nota_devolucion (id_devolucion),
+    CONSTRAINT fk_nota_venta FOREIGN KEY (id_venta)
+        REFERENCES venta (id_venta),
+    CONSTRAINT fk_nota_devolucion FOREIGN KEY (id_devolucion)
+        REFERENCES devolucion (id_devolucion)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================================
@@ -187,7 +289,8 @@ INSERT INTO persona VALUES
 ('PER013', 'Raúl', 'Navarro', '1996-03-29', 'raul@gmail.com', '987654333', 'rauln'),
 ('PER014', 'Sofía', 'Herrera', '2001-05-19', 'sofia@gmail.com', '987654334', 'sofiah'),
 ('PER015', 'Fernando', 'Lozano', '1995-08-11', 'fernando@gmail.com', '987654335', 'fernandol'),
-('PERADM', 'Administrador', 'General', '1995-01-01', 'admin@softplex.com', '999999999', 'admin');
+('PERADM', 'Administrador', 'General', '1995-01-01', 'admin@softplex.com', '999999999', 'admin'),
+('PERVEN', 'Vendedor', 'Demo', '1998-01-01', 'vendedor@techzone.pe', '988888888', 'vendedor');
 
 INSERT INTO usuario (usuario, contrasena, rol, id_persona) VALUES
 ('luisg', '123456', 'CLIENTE', 'PER001'),
@@ -205,7 +308,8 @@ INSERT INTO usuario (usuario, contrasena, rol, id_persona) VALUES
 ('rauln', '123456', 'CLIENTE', 'PER013'),
 ('sofiah', '123456', 'CLIENTE', 'PER014'),
 ('fernandol', '123456', 'CLIENTE', 'PER015'),
-('admin', '123456', 'ADMIN', 'PERADM');
+('admin', '123456', 'ADMIN', 'PERADM'),
+('vendedor', '123456', 'VENDEDOR', 'PERVEN');
 
 INSERT INTO cliente VALUES
 ('CLI001', 'Luis', 'García', '987654321', '123456', 'luis@gmail.com'),
@@ -243,22 +347,22 @@ INSERT INTO producto VALUES
 
 -- Comprador en id_cliente (CLI001..CLI015). Vendedor en id_persona (PERADM,
 -- el administrador que registro la carga inicial).
-INSERT INTO venta (id_venta, id_cliente, id_persona, id_tipo_documento, numero_documento, id_medio_pago, fecha_emision) VALUES
-('VEN001', 'CLI001', 'PERADM', 'TD001', 'B001-000001', 'MP004', CURRENT_TIMESTAMP),
-('VEN002', 'CLI002', 'PERADM', 'TD002', 'F001-000002', 'MP002', CURRENT_TIMESTAMP),
-('VEN003', 'CLI003', 'PERADM', 'TD001', 'B001-000003', 'MP001', CURRENT_TIMESTAMP),
-('VEN004', 'CLI004', 'PERADM', 'TD002', 'F001-000004', 'MP006', CURRENT_TIMESTAMP),
-('VEN005', 'CLI005', 'PERADM', 'TD001', 'B001-000005', 'MP005', CURRENT_TIMESTAMP),
-('VEN006', 'CLI006', 'PERADM', 'TD002', 'F001-000006', 'MP009', CURRENT_TIMESTAMP),
-('VEN007', 'CLI007', 'PERADM', 'TD001', 'B001-000007', 'MP003', CURRENT_TIMESTAMP),
-('VEN008', 'CLI008', 'PERADM', 'TD002', 'F001-000008', 'MP010', CURRENT_TIMESTAMP),
-('VEN009', 'CLI009', 'PERADM', 'TD001', 'B001-000009', 'MP001', CURRENT_TIMESTAMP),
-('VEN010', 'CLI010', 'PERADM', 'TD002', 'F001-000010', 'MP004', CURRENT_TIMESTAMP),
-('VEN011', 'CLI011', 'PERADM', 'TD001', 'B001-000011', 'MP005', CURRENT_TIMESTAMP),
-('VEN012', 'CLI012', 'PERADM', 'TD002', 'F001-000012', 'MP006', CURRENT_TIMESTAMP),
-('VEN013', 'CLI013', 'PERADM', 'TD001', 'B001-000013', 'MP007', CURRENT_TIMESTAMP),
-('VEN014', 'CLI014', 'PERADM', 'TD002', 'F001-000014', 'MP013', CURRENT_TIMESTAMP),
-('VEN015', 'CLI015', 'PERADM', 'TD001', 'B001-000015', 'MP015', CURRENT_TIMESTAMP);
+INSERT INTO venta (id_venta, id_cliente, id_persona, id_tipo_documento, numero_documento, serie, correlativo, id_medio_pago, fecha_emision) VALUES
+('VEN001', 'CLI001', 'PERADM', 'TD001', 'B001-000001', 'B001', 1, 'MP004', CURRENT_TIMESTAMP),
+('VEN002', 'CLI002', 'PERADM', 'TD002', 'F001-000002', 'F001', 2, 'MP002', CURRENT_TIMESTAMP),
+('VEN003', 'CLI003', 'PERADM', 'TD001', 'B001-000003', 'B001', 3, 'MP001', CURRENT_TIMESTAMP),
+('VEN004', 'CLI004', 'PERADM', 'TD002', 'F001-000004', 'F001', 4, 'MP006', CURRENT_TIMESTAMP),
+('VEN005', 'CLI005', 'PERADM', 'TD001', 'B001-000005', 'B001', 5, 'MP005', CURRENT_TIMESTAMP),
+('VEN006', 'CLI006', 'PERADM', 'TD002', 'F001-000006', 'F001', 6, 'MP009', CURRENT_TIMESTAMP),
+('VEN007', 'CLI007', 'PERADM', 'TD001', 'B001-000007', 'B001', 7, 'MP003', CURRENT_TIMESTAMP),
+('VEN008', 'CLI008', 'PERADM', 'TD002', 'F001-000008', 'F001', 8, 'MP010', CURRENT_TIMESTAMP),
+('VEN009', 'CLI009', 'PERADM', 'TD001', 'B001-000009', 'B001', 9, 'MP001', CURRENT_TIMESTAMP),
+('VEN010', 'CLI010', 'PERADM', 'TD002', 'F001-000010', 'F001', 10, 'MP004', CURRENT_TIMESTAMP),
+('VEN011', 'CLI011', 'PERADM', 'TD001', 'B001-000011', 'B001', 11, 'MP005', CURRENT_TIMESTAMP),
+('VEN012', 'CLI012', 'PERADM', 'TD002', 'F001-000012', 'F001', 12, 'MP006', CURRENT_TIMESTAMP),
+('VEN013', 'CLI013', 'PERADM', 'TD001', 'B001-000013', 'B001', 13, 'MP007', CURRENT_TIMESTAMP),
+('VEN014', 'CLI014', 'PERADM', 'TD002', 'F001-000014', 'F001', 14, 'MP013', CURRENT_TIMESTAMP),
+('VEN015', 'CLI015', 'PERADM', 'TD001', 'B001-000015', 'B001', 15, 'MP015', CURRENT_TIMESTAMP);
 
 INSERT INTO detalle_venta (id_venta, id_producto, cantidad, precio_unitario, subtotal) VALUES
 ('VEN001', 1, 1, 2500.00, 2500.00),
